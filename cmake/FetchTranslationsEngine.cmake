@@ -50,14 +50,10 @@ if(GLATE_ENGINE_PREFETCHED)
     if(NOT EXISTS "${GLATE_ENGINE_SOURCE_DIR}/inference/CMakeLists.txt")
         message(FATAL_ERROR "GLATE_ENGINE_PREFETCHED is ON but ${GLATE_ENGINE_SOURCE_DIR} has no engine")
     endif()
-    # Source archives carry no .git: write marian's git_revision.h and the stub
-    # its rule depends on, as the fetch below does.
-    set(_glate_revision "${GLATE_ENGINE_SOURCE_DIR}/inference/marian-fork/src/common/git_revision.h")
+    # Source archives carry no .git: marian's CMake reads .git as its git
+    # directory, so leave the stub the fetch below leaves too.
     if(NOT EXISTS "${GLATE_ENGINE_SOURCE_DIR}/.git/logs/HEAD")
         file(WRITE "${GLATE_ENGINE_SOURCE_DIR}/.git/logs/HEAD" "")
-    endif()
-    if(NOT EXISTS "${_glate_revision}")
-        file(WRITE "${_glate_revision}" "#define GIT_REVISION \"${GLATE_ENGINE_COMMIT}\"\n")
     endif()
 elseif(NOT EXISTS "${_glate_engine_stamp}")
     find_package(Git REQUIRED)
@@ -84,13 +80,31 @@ elseif(NOT EXISTS "${_glate_engine_stamp}")
         endif()
     endforeach()
     file(REMOVE_RECURSE "${GLATE_ENGINE_SOURCE_DIR}/.git")
-    # marian writes common/git_revision.h from `git log`, rebuilt whenever
-    # .git/logs/HEAD changes. Write it from the pinned commit and leave a stub
-    # (not a valid repository) so the rule is satisfied and never runs.
+    # marian's CMake reads .git as its git directory: leave a stub (not a
+    # valid repository).
     file(WRITE "${GLATE_ENGINE_SOURCE_DIR}/.git/logs/HEAD" "")
-    file(WRITE "${GLATE_ENGINE_SOURCE_DIR}/inference/marian-fork/src/common/git_revision.h"
-        "#define GIT_REVISION \"${GLATE_ENGINE_COMMIT}\"\n")
     file(TOUCH "${_glate_engine_stamp}")
+endif()
+
+# marian stamps common/git_revision.h with `git log` from a build rule that Ninja
+# runs on every first build. A source archive has no history, so that fails (and
+# in a checkout it reads glate's repository, or none). Write the header from the
+# pinned commit, rewritten only when it differs, and drop the rule, so no build
+# runs git.
+file(CONFIGURE OUTPUT "${GLATE_ENGINE_SOURCE_DIR}/inference/marian-fork/src/common/git_revision.h"
+     CONTENT "#define GIT_REVISION \"${GLATE_ENGINE_COMMIT}\"\n")
+set(_glate_marian_cmake "${GLATE_ENGINE_SOURCE_DIR}/inference/marian-fork/src/CMakeLists.txt")
+file(READ "${_glate_marian_cmake}" _glate_marian)
+string(REGEX REPLACE
+    "add_custom_command\\(OUTPUT \\$\\{CMAKE_CURRENT_SOURCE_DIR\\}/common/git_revision\\.h[^)]*\\)"
+    "# common/git_revision.h is written by glate (cmake/FetchTranslationsEngine.cmake)"
+    _glate_marian_patched "${_glate_marian}")
+if(NOT _glate_marian_patched STREQUAL _glate_marian)
+    file(WRITE "${_glate_marian_cmake}" "${_glate_marian_patched}")
+endif()
+string(FIND "${_glate_marian_patched}" "COMMAND git log" _glate_git_rule)
+if(NOT _glate_git_rule EQUAL -1)
+    message(FATAL_ERROR "Could not remove marian's git_revision.h rule; check ${_glate_marian_cmake}")
 endif()
 
 # Stop the engine's own git calls from walking up into glate's repository.
