@@ -8,6 +8,7 @@ It translates online, or offline on your own computer with downloadable language
 <p>
   <a href="https://snapcraft.io/glate"><img src="screenshots/badges/snap-store.png" alt="Get it from the Snap Store" height="56"></a>
   <a href="https://flathub.org/apps/com.ktechpit.glate"><img src="screenshots/badges/flathub.png" alt="Get it on Flathub" height="56"></a>
+  <a href="https://aur.archlinux.org/packages/glate"><img src="screenshots/badges/aur.png" alt="Get it from the AUR" height="56"></a>
 </p>
 
 ## Features
@@ -53,6 +54,12 @@ sudo snap install glate
 
 Every change on `main` is published to the `edge` channel and every release to `stable`;
 `sudo snap install glate --edge` tries the newest build.
+
+### Arch Linux (AUR)
+
+```bash
+yay -S glate      # or: paru -S glate
+```
 
 ### Windows
 
