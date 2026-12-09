@@ -6,8 +6,8 @@ Glate is a fast desktop translator with built-in text-to-speech, history, and sh
 It translates online, or offline on your own computer with downloadable language models.
 
 <p>
-  <a href="https://flathub.org/apps/com.ktechpit.glate"><img height="56" alt="Get it on Flathub" src="https://flathub.org/api/badge?locale=en"></a>
-  <a href="https://snapcraft.io/glate"><img height="56" alt="Get it from the Snap Store" src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg"></a>
+  <a href="https://snapcraft.io/glate"><img src="screenshots/badges/snap-store.png" alt="Get it from the Snap Store" height="56"></a>
+  <a href="https://flathub.org/apps/com.ktechpit.glate"><img src="screenshots/badges/flathub.png" alt="Get it on Flathub" height="56"></a>
 </p>
 
 ## Features
