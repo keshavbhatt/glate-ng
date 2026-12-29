@@ -45,9 +45,13 @@ ln -sf "$SDK/usr/include/pcre2.h" "$BUILD/sdk-pcre2/pcre2.h"
 
 # X11 and xcb come from the SDK too (the global shortcut), so a host compiler without
 # multiarch paths does not pick up the host's copies.
+# Off Debian CMake does not search lib/x86_64-linux-gnu, so Qt's tool packages (moc, rcc,
+# uic) would come from the host's Qt: the prefix path names the SDK's, and -U drops any
+# found on the host before.
 "$GLATE_CMAKE" -S "$DIR" -B "$BUILD" -G Ninja \
+    -U 'Qt6*Tools_DIR' \
     -DCMAKE_BUILD_TYPE="${GLATE_BUILD_TYPE:-RelWithDebInfo}" \
-    -DCMAKE_PREFIX_PATH="$SDK/usr" \
+    -DCMAKE_PREFIX_PATH="$SDK/usr/lib/x86_64-linux-gnu/cmake;$SDK/usr" \
     -DCMAKE_LIBRARY_PATH="$SDK/usr/lib/x86_64-linux-gnu" \
     -DQt6_DIR="$SDK/usr/lib/x86_64-linux-gnu/cmake/Qt6" \
     -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath-link,$SDK/usr/lib/x86_64-linux-gnu -Wl,--allow-shlib-undefined" \
