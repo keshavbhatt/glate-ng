@@ -21,6 +21,10 @@ namespace glate::shell {
 // being translated, which must stay out of logs and reports.
 [[nodiscard]] QString redactUrlQueries(const QString& text);
 
+// Replaces every http(s) URL in text with its server name, for messages on
+// screen: a request URL is long and tells the user nothing more.
+[[nodiscard]] QString urlsToHosts(const QString& text);
+
 // A prefilled report. Long details do not fit in a URL, so the body only says
 // that they are on the clipboard.
 struct BugReport

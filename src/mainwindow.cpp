@@ -876,16 +876,15 @@ void MainWindow::showError(const QString &message) {
 
 void MainWindow::showError(const QString &heading, const QString &explanation,
                            const QString &detail) {
-  QString temp = detail;
-  temp.replace("translate.googleapis.com", "host");
+  const QString shown = glate::shell::urlsToHosts(detail);
   qCWarning(glate::shell::lcApp).noquote()
-      << "error shown:" << heading << glate::shell::redactUrlQueries(temp);
+      << "error shown:" << heading << shown;
   m_error = new Error(this);
   m_error->setAttribute(Qt::WA_DeleteOnClose, true);
   m_error->setWindowTitle(QApplication::applicationName() + " | Error");
   m_error->setWindowFlag(Qt::Dialog);
   m_error->setWindowModality(Qt::NonModal);
-  m_error->setError(heading, explanation, temp);
+  m_error->setError(heading, explanation, shown);
   connect(m_error, &Error::reportRequested, this, [this, heading](const QString &d) {
     m_shell->showBugReport(heading + QStringLiteral("\n\n") +
                            glate::shell::redactUrlQueries(d));
@@ -1761,7 +1760,7 @@ void MainWindow::debugRun() {
                   tr("Google is limiting requests from this computer for now. "
                      "Wait a few minutes and try again, or switch to offline "
                      "translation in Settings."),
-                  QStringLiteral("Error transferring https://host/translate_a/single?... - "
+                  QStringLiteral("Error transferring translate.googleapis.com - "
                                  "server replied with status code 429"));
     });
   }

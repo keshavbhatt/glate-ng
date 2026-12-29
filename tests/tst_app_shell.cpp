@@ -114,6 +114,18 @@ private Q_SLOTS:
         QVERIFY(limited.endsWith(u"server replied with status code 429"_s));
     }
 
+    void shownErrorsNameOnlyTheServer()
+    {
+        QCOMPARE(urlsToHosts(u"Error transferring https://translate.googleapis.com/translate_a/"
+                             "single?client=at&sl=en&tl=de - server replied with status code 429"_s),
+                 u"Error transferring translate.googleapis.com - server replied with status code 429"_s);
+        QCOMPARE(urlsToHosts(u"Error transferring https://www.google.com:443/speech?text=two words - "
+                             "server replied: Bad Request"_s),
+                 u"Error transferring www.google.com - server replied: Bad Request"_s);
+        QCOMPARE(urlsToHosts(u"Host translate.googleapis.com not found"_s),
+                 u"Host translate.googleapis.com not found"_s);
+    }
+
     void issueUrlCarriesTitleAndBody()
     {
         const QUrl url = issueUrl(QUrl(u"https://github.com/o/r/issues/new"_s),

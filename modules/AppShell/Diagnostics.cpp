@@ -41,6 +41,14 @@ QString redactUrlQueries(const QString& text)
     return result.replace(kQuery, u"\\1?..."_s);
 }
 
+QString urlsToHosts(const QString& text)
+{
+    static const QRegularExpression kUrl(u"https?://([^\\s/?#:]+)[^\\s]*"_s);
+    // The query first: it may hold spaces.
+    QString result = redactUrlQueries(text);
+    return result.replace(kUrl, u"\\1"_s);
+}
+
 QString diagnosticsText(const QStringList& appLines)
 {
     QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
