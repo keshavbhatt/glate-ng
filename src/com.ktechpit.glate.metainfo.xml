@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>com.ktechpit.glate</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-3.0-or-later AND LicenseRef-proprietary=https://github.com/keshavbhatt/glate-ng/blob/main/LICENSES/LicenseRef-Ktechpit-Licensing-Module.txt</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Glate</name>
   <summary>Offline translator, text to speech</summary>
 
@@ -11,24 +11,39 @@
   </developer>
 
   <description>
-    <p>Glate is a fast desktop translator with built-in text to speech. Translate text between 100+ languages online through Google Translate, or use offline translation on your own computer, then listen to the result read aloud.</p>
-    <p>Offline mode uses Mozilla's Firefox translation models: download a language once and translate without internet, privately, because your text never leaves your device. No model ships with the app, so you only download the languages you need.</p>
-    <p>Features:</p>
+    <p>Glate is a <em>translator</em> for the Linux desktop with built-in <em>text to speech</em>. Translate text between more than 100 languages online with <em>Google Translate</em>, or use it as an <em>offline translator</em> that works on your own computer without internet, then listen to the translation read aloud.</p>
+    <p>Language translator: translate text between 100+ languages</p>
     <ul>
-      <li>Translate text between 100+ languages, with automatic language detection</li>
-      <li>Offline translation for nearly 60 languages with Mozilla's Firefox translation models, downloaded on demand (Pro)</li>
-      <li>An offline indicator shows when offline mode is on and which results were translated on your computer</li>
-      <li>Text to speech: read the text or its translation aloud, or only the part you select, with a choice of voice</li>
-      <li>Export speech to MP3, WAV, FLAC or AAC audio, with bitrate, sample rate and volume options</li>
-      <li>Line-by-line translation view to check long text sentence by sentence, with copy and read aloud for each line</li>
-      <li>Searchable translation history: load, copy or remove earlier translations</li>
-      <li>Share a translation by email or a paste link, or save it as a text file</li>
-      <li>Quick translate: select text in any app and translate it with a global keyboard shortcut</li>
-      <li>Stays in the system tray, with a choice between quitting and minimizing to the tray on close</li>
-      <li>Light and dark appearance that follows the system, Fusion and Fusion 2 themes, and your own accent colour</li>
-      <li>A short welcome for new users, keyboard shortcuts and What's new in the Help menu</li>
-      <li>Report a bug from the app, with the system details filled in for you</li>
-      <li>Interface in English, German, French, Brazilian Portuguese and Italian</li>
+      <li><em>Online translator</em> with Google Translate: translate sentences, single words and whole paragraphs, up to 5,000 characters at a time</li>
+      <li><em>Language detection</em>: detect the language of a foreign text when you do not know it</li>
+      <li><em>Translate from and to</em> English, Spanish, German, French, Italian, Portuguese, Russian, Arabic, Hindi, Chinese, Japanese, Korean and many more</li>
+      <li><em>Side by side</em>: the text and its translation next to each other, with one click to swap the languages, paste from the clipboard or copy</li>
+      <li><em>Line by line translation</em> to check a long text sentence by sentence, useful for language learning</li>
+      <li><em>Translation history</em> you can search, to load, copy or remove earlier translations</li>
+    </ul>
+    <p>Offline translator: translate without internet</p>
+    <ul>
+      <li><em>Translate offline</em> in nearly 60 languages with Mozilla's Firefox translation models, the machine translation of the Firefox browser</li>
+      <li><em>Local translation</em>: in offline mode your text stays on your computer</li>
+      <li><em>Download only the languages you need</em>, once each; other pairs go through English</li>
+      <li><em>Offline indicator</em>: see when offline mode is on and which results were translated on your computer</li>
+    </ul>
+    <p>Text to speech (TTS): hear the pronunciation</p>
+    <ul>
+      <li><em>Text reader</em>: read aloud the text, its translation or only the part you select, with a choice of voice</li>
+      <li><em>Text to MP3</em>: save the speech as an MP3, WAV, FLAC or AAC audio file, with bitrate, sample rate and volume options</li>
+    </ul>
+    <p>Quick Translate: translate selected text from any app</p>
+    <ul>
+      <li><em>Select text anywhere</em> and translate it with a global keyboard shortcut, on Wayland and X11</li>
+      <li><em>System tray</em>: keep the translator ready in the background, or quit when you close it</li>
+      <li><em>Share a translation</em> by email or a paste link, or save it as a text file</li>
+    </ul>
+    <p>On your Linux desktop</p>
+    <ul>
+      <li><em>Light and dark theme</em>, or follow the system</li>
+      <li><em>Interface languages</em>: English, German, French, Italian and Brazilian Portuguese</li>
+      <li><em>Report a bug</em> from the app, with the system details filled in for you</li>
     </ul>
   </description>
 
@@ -75,7 +90,8 @@
   <url type="homepage">https://ktechpit.com/USS/public/product.php?slug=glate</url>
   <url type="bugtracker">https://github.com/keshavbhatt/glate-ng/issues</url>
   <url type="vcs-browser">https://github.com/keshavbhatt/glate-ng</url>
-  <url type="donation">https://www.paypal.me/keshavnrj/9</url>
+  <url type="donation">https://www.paypal.com/paypalme/keshavnrj/11</url>
+  <url type="contact">https://ktechpit.com/USS/public/contact.php</url>
 
   <provides>
     <binary>glate</binary>
@@ -119,16 +135,27 @@
   </keywords>
 
   <releases>
+    <release version="4.6.1" date="2026-12-29">
+      <description>
+        <p>Online translation works again where every attempt ended with status code 429.</p>
+        <ul>
+          <li>Google had started to refuse Glate's translation requests on many networks, however little you translated. Glate now asks in a way that is accepted, and tries another one if it is refused.</li>
+          <li>Long texts in Russian, Greek, Arabic, Hindi, Chinese and other non-Latin scripts no longer fail.</li>
+          <li>A connection that fails is tried once more, and a server that does not answer gives a message after 20 seconds instead of keeping you waiting.</li>
+          <li>Error messages name the server instead of showing a long link.</li>
+          <li>Emails from Report a bug and from Share keep their line breaks.</li>
+        </ul>
+      </description>
+    </release>
     <release version="4.6.0" date="2026-11-04">
       <description>
         <p>A fresh look, a clearer Settings window and a few fixes.</p>
         <ul>
           <li>New icons and colours that look right in both the light and the dark theme.</li>
           <li>Settings is reorganised into Translation, Quick Translate, Appearance and General. Choose light, dark or follow your system.</li>
-          <li>When Google limits requests, Pro and evaluation users get the translation on their computer instead, if that language pair is downloaded. Everyone else sees a clear message instead of a connection error.</li>
+          <li>When Google limits requests, Glate can translate on your computer instead, if that language pair is downloaded. Otherwise a clear message replaces the connection error.</li>
           <li>Shift+Enter starts one translation, not several, and the Translate button shows its shortcut.</li>
           <li>Line by line skips empty lines.</li>
-          <li>A clearer comparison of the Free, Evaluation and Pro plans.</li>
           <li>A roomier About window, which also suggests other apps by the same developer.</li>
         </ul>
       </description>
@@ -139,11 +166,11 @@
         <ul>
           <li>Quick Translate now works on Wayland too: select text anywhere and press Ctrl+Shift+Space (your desktop may ask once to allow the shortcut).</li>
           <li>See at a glance when offline mode is on, and which results were translated on your computer.</li>
-          <li>A new About window with credits, licences and diagnostics.</li>
+          <li>A new About window with credits and diagnostics.</li>
           <li>Report a bug from the Help menu, with the details filled in for you.</li>
           <li>What's new opens once after each update.</li>
           <li>A short welcome for new users instead of the slide show.</li>
-          <li>Offline translation no longer asks to upgrade when used right after start.</li>
+          <li>Offline translation works right after start.</li>
         </ul>
       </description>
     </release>
@@ -159,10 +186,10 @@
       <description>
         <p>Offline translation, and Glate becomes open source under the GPL.</p>
         <ul>
-          <li>New offline mode (Pro): translate on your own computer with Mozilla's Firefox translation models, so your text never leaves your device.</li>
+          <li>New offline mode: translate on your own computer with Mozilla's Firefox translation models, so your text never leaves your device.</li>
           <li>Download languages on demand from the new "Manage languages" dialog; nearly 60 languages are available, and pairs without English go through English.</li>
           <li>Every downloaded model file is checked against its SHA-256 before it is used.</li>
-          <li>Glate is now free software under the GPL-3.0-or-later; the account and licence code is source-available.</li>
+          <li>Glate is now free software under the GPL-3.0-or-later.</li>
           <li>Snap builds for both amd64 and arm64.</li>
           <li>New store screenshots.</li>
         </ul>
@@ -191,7 +218,7 @@
           <li>Added localization support for English, German, French, Brazilian Portuguese and Italian.</li>
           <li>Added in-app language selector and startup locale loading from bundled translations.</li>
           <li>Language and custom title bar (CSD) changes now show a restart prompt with “Restart Now” and “Restart Later”.</li>
-          <li>Updated toolbar/account/about icons and refreshed release metadata.</li>
+          <li>Updated toolbar and About icons and refreshed release metadata.</li>
         </ul>
       </description>
     </release>
@@ -214,7 +241,6 @@
           <li>History window overhauled: item selection, theming, and layout improvements</li>
           <li>TTS buttons now disabled when source text is empty</li>
           <li>Paste sharing now correctly handles UTF-8 text including CJK and Devanagari scripts</li>
-          <li>Plan comparison dialog shows Free, Evaluation, and Pro feature differences</li>
           <li>Dark and light theme contrast improvements across dialogs</li>
           <li>Snap packaging updated to core24 with CMake-based builds</li>
           <li>Added Flatpak manifest and CI release artifacts</li>
