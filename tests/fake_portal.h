@@ -113,6 +113,8 @@ public:
     [[nodiscard]] QHash<QString, QString> registeredAppIds() const { return m_appIds; }
     /// Register calls refused because the connection had already called the portal.
     [[nodiscard]] int refusedRegistrations() const { return m_refused; }
+    /// Options of the last ComposeEmail call (the Email portal).
+    [[nodiscard]] QVariantMap composedMail() const { return m_mail; }
     /// The shortcut was bound by an earlier run, so the desktop has it saved.
     void setSaved(bool saved) { m_saved = saved; }
 
@@ -168,6 +170,12 @@ public:
             connection.send(message.createReply(QVariant::fromValue(QDBusVariant(2U))));
             return true;
         }
+        if (interface == QStringLiteral("org.freedesktop.portal.Email")) {
+            m_mail = qdbus_cast<QVariantMap>(message.arguments().constLast());
+            connection.send(message.createReply(QVariant::fromValue(
+                QDBusObjectPath(QStringLiteral("/org/freedesktop/portal/desktop/request/test/mail")))));
+            return true;
+        }
         if (interface != QStringLiteral("org.freedesktop.portal.GlobalShortcuts")) {
             return false;
         }
@@ -213,6 +221,7 @@ private:
     QSet<QString> m_identified;
     QHash<QString, QString> m_appIds;
     int m_refused = 0;
+    QVariantMap m_mail;
     bool m_saved = false;
     bool m_bound = false;
 };

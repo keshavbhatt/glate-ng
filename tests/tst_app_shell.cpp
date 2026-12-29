@@ -124,13 +124,6 @@ private Q_SLOTS:
         QVERIFY(query.queryItemValue(u"body"_s, QUrl::FullyDecoded).startsWith(u"Steps\n\n"_s));
     }
 
-    void mailUrlUsesSubject()
-    {
-        const QUrl url = mailUrl(u"a@example.org"_s, {.title = u"Hi"_s, .description = {}});
-        QCOMPARE(url.scheme(), u"mailto"_s);
-        QCOMPARE(QUrlQuery(url).queryItemValue(u"subject"_s), u"Hi"_s);
-    }
-
     void logSinkKeepsLinesAndWritesTheFile()
     {
         LogSink::install();

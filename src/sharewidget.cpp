@@ -2,6 +2,7 @@
 #include "sharewidget.h"
 #include "ui_sharewidget.h"
 
+#include "Mail.h"
 #include "licenseservice.h"
 #include "utils.h"
 
@@ -131,8 +132,8 @@ void Share::on_text_clicked() {
 
 void Share::on_email_clicked() {
   showStatus("<span style='color:green'>Share: </span>opening mail client...");
-  bool opened = QDesktopServices::openUrl(
-      QUrl("mailto:?body=" + ui->translation->toPlainText()));
+  const bool opened =
+      glate::shell::composeMail({}, {}, ui->translation->toPlainText());
   if (!opened) {
     showStatus("<span style='color:red'>Share: </span>unable to open a mail client...");
   }

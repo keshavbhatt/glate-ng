@@ -78,14 +78,4 @@ QUrl issueUrl(const QUrl& newIssueUrl, const BugReport& report)
     return url;
 }
 
-QUrl mailUrl(const QString& address, const BugReport& report)
-{
-    QUrl url(u"mailto:"_s + address);
-    QUrlQuery query;
-    query.addQueryItem(u"subject"_s, report.title.trimmed());
-    query.addQueryItem(u"body"_s, reportBody(report));
-    url.setQuery(query);
-    return url;
-}
-
 } // namespace glate::shell

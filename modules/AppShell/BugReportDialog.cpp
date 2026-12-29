@@ -1,5 +1,6 @@
 #include "BugReportDialog.h"
 
+#include "Mail.h"
 #include "ShellIcons.h"
 #include "ShellStyle.h"
 
@@ -153,7 +154,8 @@ void BugReportDialog::openIssue()
 void BugReportDialog::openMail()
 {
     copyDetails();
-    QDesktopServices::openUrl(mailUrl(m_targets.mailAddress, report()));
+    const BugReport mail = report();
+    composeMail(m_targets.mailAddress, mail.title.trimmed(), reportBody(mail));
 }
 
 void BugReportDialog::restyleDisclosure()

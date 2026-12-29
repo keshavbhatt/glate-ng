@@ -31,6 +31,5 @@ struct BugReport
 
 [[nodiscard]] QString reportBody(const BugReport& report);
 [[nodiscard]] QUrl issueUrl(const QUrl& newIssueUrl, const BugReport& report);
-[[nodiscard]] QUrl mailUrl(const QString& address, const BugReport& report);
 
 } // namespace glate::shell

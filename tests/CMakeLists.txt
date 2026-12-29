@@ -70,3 +70,10 @@ if(UNIX AND NOT APPLE)
     target_link_libraries(tst_global_shortcut PRIVATE Qt6::DBus)
     target_compile_definitions(tst_global_shortcut PRIVATE GLATE_SHORTCUT_PORTAL)
 endif()
+
+# Writing an email, through the portal in a sandbox (the same fake portal).
+glate_add_test(tst_mail tst_mail.cpp app_shell GUI)
+if(UNIX AND NOT APPLE)
+    target_link_libraries(tst_mail PRIVATE global_shortcut Qt6::DBus)
+    target_compile_definitions(tst_mail PRIVATE GLATE_MAIL_PORTAL)
+endif()
