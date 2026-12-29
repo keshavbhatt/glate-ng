@@ -52,6 +52,14 @@ target_sources(tst_offline_models_dialog PRIVATE
 target_include_directories(tst_offline_models_dialog PRIVATE "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(tst_offline_models_dialog PRIVATE Qt6::Widgets)
 
+# The online request lives in the app (src/); the test runs it against a local server.
+glate_add_test(tst_request tst_request.cpp app_shell)
+target_sources(tst_request PRIVATE
+    "${PROJECT_SOURCE_DIR}/src/request.cpp"
+    "${PROJECT_SOURCE_DIR}/src/request.h")
+target_include_directories(tst_request PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(tst_request PRIVATE Qt6::Network)
+
 # modules/AppShell
 glate_add_test(tst_app_shell tst_app_shell.cpp app_shell)
 target_compile_definitions(tst_app_shell PRIVATE

@@ -34,6 +34,7 @@
 #include <QPainter>
 #include <QJsonDocument>
 #include <QMessageBox>
+#include <QMimeData>
 #include <QTabWidget>
 #include <QTimer>
 #include <QClipboard>
@@ -777,31 +778,12 @@ void MainWindow::translate_clicked() {
       return;
     }
 
-    QUrl url("https://translate.googleapis.com/translate_a/single");
-    QUrlQuery urlQuery;
-
-    urlQuery.addQueryItem("client", "gtx");
-    urlQuery.addQueryItem("sl", getSourceLang());
-    urlQuery.addQueryItem("tl", getTransLang());
-    urlQuery.addQueryItem("dt", "t");
-    urlQuery.addQueryItem("q", src1);
-
-    urlQuery.setQueryDelimiters('=', '&');
-
-    url.setQuery(urlQuery);
-
-    const QString urlStr = url.toString(QUrl::FullyEncoded);
     qCInfo(glate::shell::lcNetwork) << "online translation" << getSourceLang()
                                     << "->" << getTransLang() << src1.size()
                                     << "characters";
-
-    if (urlStr.isEmpty()) {
-      showError("Invalid Input.");
-    } else {
-      m_onlineText = src1;
-      m_request->get(QUrl(urlStr));
-      m_translationId = utils::generateRandomId(20);
-    }
+    m_onlineText = src1;
+    m_translationId = utils::generateRandomId(20);
+    m_request->translate(getSourceLang(), getTransLang(), src1);
   }
 }
 

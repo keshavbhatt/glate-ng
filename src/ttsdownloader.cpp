@@ -1,10 +1,10 @@
 #include "ttsdownloader.h"
 
-#include <QCoreApplication>
 #include <QFile>
 #include <QNetworkRequest>
 #include <QUrlQuery>
 
+#include "request.h"
 #include "utils.h"
 
 TtsDownloader::TtsDownloader(QObject *parent) : QObject(parent) {
@@ -117,12 +117,7 @@ void TtsDownloader::downloadCurrentChunk() {
   url.setQuery(params);
 
   QNetworkRequest request(url);
-  const QString appVersion = QCoreApplication::applicationVersion().isEmpty()
-                                 ? QStringLiteral("unknown")
-                                 : QCoreApplication::applicationVersion();
-  request.setHeader(
-      QNetworkRequest::UserAgentHeader,
-      QStringLiteral("Mozilla/5.0 (X11; Linux x86_64) Glate/%1").arg(appVersion));
+  request.setHeader(QNetworkRequest::UserAgentHeader, Request::userAgent());
 
   QNetworkReply *reply = m_network->get(request);
   m_reply = reply;
