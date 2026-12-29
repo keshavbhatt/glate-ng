@@ -1,6 +1,6 @@
-# Builds the snap for amd64 and arm64 and publishes it (DOCS/DECISIONS.md ADR-007):
+# Builds the snap (amd64) and publishes it (DOCS/DECISIONS.md ADR-007):
 #   push to main        -> edge      (version 4.5.0+git<hash>)
-#   version tag v1.2.3  -> stable    (version 1.2.3; the tag must match project(VERSION))
+#   version tag v1.2.3  -> stable and edge (version 1.2.3; the tag must match project(VERSION))
 # Edge is where a build is checked before it is tagged.
 #
 # Publishing needs the SNAPCRAFT_STORE_CREDENTIALS secret (`snapcraft export-login`
@@ -28,15 +28,7 @@ concurrency:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
 
@@ -51,7 +43,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build snap (${{ matrix.arch }})
+      - name: Build snap
         uses: snapcore/action-build@v1
         id: build
 
@@ -64,4 +56,4 @@ jobs:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         with:
           snap: ${{ steps.build.outputs.snap }}
-          release: ${{ startsWith(github.ref, 'refs/tags/v') && 'stable' || 'edge' }}
+          release: ${{ startsWith(github.ref, 'refs/tags/v') && 'stable,edge' || 'edge' }}

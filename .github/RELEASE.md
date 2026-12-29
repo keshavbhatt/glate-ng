@@ -5,7 +5,7 @@ Glate uses a tag-based flow (DOCS/DECISIONS.md ADR-007).
 | Event | Snap Store | GitHub | Flathub |
 |---|---|---|---|
 | Push to `main` (app code changed) | `edge`, version `X.Y.Z+git<hash>` | CI only | nothing |
-| Tag `vX.Y.Z` | `stable`, version `X.Y.Z` | release with generated notes | the update bot opens a pull request for the tag |
+| Tag `vX.Y.Z` | `stable` and `edge`, version `X.Y.Z` | release with generated notes and `packaging/release-install.md` | the update bot opens a pull request for the tag |
 | By hand | | | merge the Flathub pull request |
 
 A tag reaches every stable user directly, so check the edge build of the commit before
@@ -25,7 +25,7 @@ tagging it (`snap refresh glate --edge`).
    ```
 
    Both workflows refuse a tag that does not match `project(VERSION)`.
-   The tag's snaps (amd64 and arm64) are published straight to stable. To roll back, release
+   The tag's snap (amd64) is published straight to stable, and to edge. To roll back, release
    the previous revision to stable: `snapcraft release glate <revision> stable`.
 4. Flathub: the update bot opens a pull request in flathub/com.ktechpit.glate pointing at
    the new tag; check that its build passes, then merge. If the engine pin

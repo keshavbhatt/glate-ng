@@ -1,12 +1,49 @@
 name: glate
+title: Glate
 adopt-info: glate
 summary: Offline translator, text to speech
 description: |
-  Glate is a fast desktop translator with built-in text to speech. Translate text between
-  100+ languages online through Google Translate, or use offline translation on your own
-  computer with Mozilla's Firefox translation models, then listen to the result read aloud.
-  Includes a line-by-line view, searchable history, sharing, audio export and quick translate
-  of selected text with a global shortcut.
+  Glate translates text on the Linux desktop and reads it aloud. It is a **language translator** for more than 100 languages with **Google Translate**, and an **offline translator** that can translate without internet on your own computer.
+
+  **Translate text in 100+ languages**
+
+  * **Online translator** for words, sentences and long paragraphs, up to 5,000 characters each time.
+  * **Detect language**: paste a foreign text and let the language detection find out what it is.
+  * **Every major language**: English, Spanish, German, French, Italian, Portuguese, Russian, Arabic, Hindi, Chinese, Japanese and Korean translator in one app.
+  * **Line by line** view that sets each sentence next to its translation, for checking a text or language learning.
+  * **Translation history** with search: open, copy or remove what you translated before.
+
+  **Offline translation**
+
+  * **Translate offline** in nearly 60 languages with the Firefox translations models by Mozilla.
+  * **Local machine translation**: in offline mode your text stays on your computer.
+  * **Small downloads**: get only the languages you need, once each.
+  * **Always clear**: an indicator shows when offline mode is on and which results were made on your computer.
+
+  **Text to speech**
+
+  * **Text reader**: read aloud the original, the translation or a selected part, and choose the voice.
+  * **Pronunciation**: hear how a word or sentence sounds in the other language.
+  * **Text to MP3**: save speech to an audio file as MP3, WAV, FLAC or AAC, with bitrate, sample rate and volume options. TTS works online.
+
+  **Quick Translate**
+
+  * **Translate selected text** from any app with a global keyboard shortcut, on X11 and Wayland.
+  * **Translate the clipboard**: copy a text, press the shortcut and read the result.
+  * **Tray icon** that keeps the translation app ready in the background.
+
+  **Share and settings**
+
+  * **Share** a translation by email or a paste link, or save it as a text file.
+  * **Dark and light** look that can follow the system.
+  * **Interface** in English, German, French, Italian and Brazilian Portuguese.
+
+license: GPL-3.0-or-later
+website: https://ktechpit.com/USS/public/product.php?slug=glate
+source-code: https://github.com/keshavbhatt/glate-ng
+issues: https://github.com/keshavbhatt/glate-ng/issues
+contact: https://ktechpit.com/USS/public/contact.php
+donation: https://www.paypal.com/paypalme/keshavnrj/11
 
 grade: stable
 confinement: strict
@@ -22,7 +59,6 @@ plugs:
 
 platforms:
   amd64:
-  arm64:
 
 apps:
   glate:

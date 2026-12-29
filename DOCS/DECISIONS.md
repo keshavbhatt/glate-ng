@@ -121,6 +121,9 @@ and the `PUBLISH_TO_STORE` repository variable. As in omnidict, builds are not k
 workflow artifacts (owner, 2026-11-04: align with omnidict; the store channels are the
 download), and a newer push to a branch cancels its older build, never a tag's. The steps are in `.github/RELEASE.md`.
 
+**Update (2026-12-29).** amd64 only: KDE stopped publishing the Qt 6 SDK snap for arm64. A tag
+publishes to `stable` and `edge`, so edge is never behind.
+
 ## ADR-008: App shell module, as in omnidict (2026-10-23)
 
 **Context.** Glate had a popup slide show on first start, an About text box, no log, no way
@@ -217,3 +220,21 @@ lighter `#62A0EA` (`AppTheme::Accents::accentTextDark`). The Remix Icon PNGs are
 **Consequences.** Qt Svg joins the build (`THIRD_PARTY.md`); it ships with the SDK, the
 `kf6-core24` runtime and the KDE Flatpak platform, so it adds no supplier. New glyphs come in
 with `pull.sh <lucide-name> <glate-name> src/icons/ui` and a line in `src/icons.qrc`.
+
+## ADR-012: How Glate asks Google for a translation (2026-12-29)
+
+**Context.** Since autumn 2026 Google answers requests under the client name `gtx` with status
+429 on more and more networks, whatever the user's own traffic. Texts in non-Latin scripts
+also outgrew the length Google accepts in a URL (status 400).
+
+**Decision.** `Request` sends the text by POST and names the client `dict-chrome-ex`, then `at`,
+then `gtx`: a 429 or 403 moves on to the next, at most once each, and the accepted one is kept
+while the app runs. A connection that fails is tried once more; a transfer times out after 20
+seconds. Translation and speech present a current Chrome user agent (owner, 2026-12-29).
+Errors on screen name the server only, never the link (owner, 2026-12-29); the log keeps the
+address without its query.
+
+**Consequences.** The endpoint is unofficial and the names are Google's own, so they can stop
+working too; offline translation does not depend on them. The Chrome version in
+`Request::userAgent()` is raised with releases. `tst_request` covers the order and the limits
+against a local server.
