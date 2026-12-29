@@ -44,6 +44,18 @@ private Q_SLOTS:
         QCOMPARE(steps.at(1), (Direction{QStringLiteral("en"), QStringLiteral("fr")}));
     }
 
+    void autoDetectUsesTheLastSource()
+    {
+        const auto source = [](const QString& from, const QString& last) {
+            return glate::offline::knownSource(from, last, QStringLiteral("en"));
+        };
+        QCOMPARE(source(QStringLiteral("de"), QStringLiteral("fr")), QStringLiteral("de"));
+        QCOMPARE(source(QStringLiteral("auto"), QStringLiteral("fr")), QStringLiteral("fr"));
+        QVERIFY(source(QStringLiteral("auto"), QString()).isEmpty());
+        QVERIFY(source(QStringLiteral("auto"), QStringLiteral("en")).isEmpty());
+        QVERIFY(source(QStringLiteral("auto"), QStringLiteral("auto")).isEmpty());
+    }
+
     void noRouteForSameOrEmpty()
     {
         QVERIFY(glate::offline::route(QStringLiteral("de"), QStringLiteral("de")).isEmpty());

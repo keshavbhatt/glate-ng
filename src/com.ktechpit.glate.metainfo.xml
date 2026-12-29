@@ -142,6 +142,7 @@
           <li>Google had started to refuse Glate's translation requests on many networks, however little you translated. Glate now asks in a way that is accepted, and tries another one if it is refused.</li>
           <li>Long texts in Russian, Greek, Arabic, Hindi, Chinese and other non-Latin scripts no longer fail.</li>
           <li>A connection that fails is tried once more, and a server that does not answer gives a message after 20 seconds instead of keeping you waiting.</li>
+          <li>Offline mode with Auto Detect, and so Quick Translate, uses the source language you chose last instead of stopping to ask for it.</li>
           <li>Error messages name the server instead of showing a long link.</li>
           <li>Emails from Report a bug and from Share keep their line breaks.</li>
         </ul>

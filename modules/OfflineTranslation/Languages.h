@@ -34,4 +34,9 @@ struct Direction
 // is the pivot, two through the pivot otherwise, none when they are equal.
 [[nodiscard]] QList<Direction> route(const QString& from, const QString& to);
 
+// The source to translate from offline, where the language cannot be detected:
+// `from`, or for "auto" the source chosen last. Empty when that is unknown or
+// is the target itself. All are glate codes.
+[[nodiscard]] QString knownSource(const QString& from, const QString& lastSource, const QString& to);
+
 } // namespace glate::offline

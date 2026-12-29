@@ -55,6 +55,8 @@ constexpr auto kBufferingTooltip = "Buffering audio...";
 constexpr auto kStopTooltip = "Stop playback";
 // First-run card: shown while both panes are empty, until this many translations.
 constexpr int kWelcomeTranslations = 3;
+// The source language chosen last, for offline mode with Auto Detect.
+constexpr auto kLastSourceKey = "translation/lastSource";
 constexpr auto kTranslationCountKey = "shell/translationCount";
 }
 
@@ -207,6 +209,8 @@ MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
   ui->lang2->setCurrentIndex(m_settings.value("lang2", 20).toInt());
 
   ui->switch_lang->setEnabled(ui->lang1->currentIndex() != 0);
+  if (ui->lang1->currentIndex() > 0)
+    m_settings.setValue(kLastSourceKey, getSourceLang());
 
   ui->lang1->blockSignals(false);
   ui->lang2->blockSignals(false);
@@ -939,6 +943,8 @@ void MainWindow::on_switch_lang_clicked() const {
 void MainWindow::on_lang1_currentIndexChanged(int index) {
   ui->switch_lang->setEnabled(index != 0);
   m_settings.setValue("lang1", index);
+  if (index != 0)
+    m_settings.setValue(kLastSourceKey, getSourceLang());
   updateTranslateToolTip();
 }
 
@@ -1415,8 +1421,12 @@ void MainWindow::translateOffline(const QString &text) {
   if (!LicenseService::instance()->checkAccess(tr("Offline translation")))
     return;
 
-  const QString from = getSourceLang();
   const QString to = getTransLang();
+  const QString from = glate::offline::knownSource(
+      getSourceLang(), m_settings.value(kLastSourceKey).toString(), to);
+  // Shown in the language box too, so the user sees what was assumed.
+  if (from != getSourceLang() && m_langCode.contains(from))
+    ui->lang1->setCurrentIndex(int(m_langCode.indexOf(from)) + 1);
   const TranslationPlan plan = m_offline->plan(from, to);
 
   if (plan.status == TranslationPlan::Status::MissingModels) {
