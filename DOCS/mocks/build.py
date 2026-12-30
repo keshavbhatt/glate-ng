@@ -53,7 +53,7 @@ PAGES = [
         "<b>Changed 2026-12-31:</b> at the right of Account the menu says Free, Forever or Until a date. During the trial it says nothing: the days left are only in Account (your word)."]),
     ("account", "plans.html", "Account and Pro", "Trial, Free, Pro, what Pro adds, the questions", [
         "The shared Account sheet and wording. What Pro adds has two columns, Free and Pro; the trial is in Account.",
-        "The trial stays 15 days, as now.",
+        "The trial stays 15 days, as now. Free reads 20 texts aloud a day, 6 until 4.6.1 (your word, 2026-12-31).",
         "<b>Changed 2026-12-31, at your word:</b> Account follows the studio standard. A plan that runs for a time, ends soon or has ended was missing. Ktechpit Pass is a quiet line in Account and in What Pro adds.",
         "New: one line above the texts, shown once, when the trial or a plan ends."]),
     ("tour", "", "Welcome tour", "What Glate can do, on one sheet", [

@@ -3,6 +3,7 @@
 // window and no scroll bar that stops short. With GLATE_GRAB_DIR set, every state is saved as a
 // picture too, to be put beside its mock.
 
+#include "GlateLicenseConfig.h"
 #include "ModelManager.h"
 #include "ModelStore.h"
 #include "accountdialog.h"
@@ -527,6 +528,24 @@ private Q_SLOTS:
         QCOMPARE(standingWord(plan(-3)), QStringLiteral("Free"));
         QVERIFY(!endingOf(plan(-3)).event.isEmpty());
         QVERIFY(endingOf(plan(-90)).event.isEmpty());
+    }
+
+    void freeReadsTwentyTextsADay()
+    {
+        AccountLicenseManager manager(glateAccountLicenseConfig());
+        LicenseService* service = LicenseService::instance();
+        service->setAccountManager(&manager);
+        service->setHasPaidAccess(false);
+        manager.setStoreValue(QStringLiteral("license/tts_free/plays"), 0);
+        const QSignalSpy asked(service, &LicenseService::proNeeded);
+        for (int i = 0; i < 20; ++i) {
+            QVERIFY(service->checkTtsAccess());
+        }
+        QVERIFY(asked.isEmpty());
+        QVERIFY(!service->checkTtsAccess());
+        QCOMPARE(asked.size(), 1);
+        manager.setStoreValue(QStringLiteral("license/tts_free/plays"), 0);
+        service->setAccountManager(nullptr);
     }
 
     void theEndIsSaidOnce()

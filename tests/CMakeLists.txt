@@ -109,7 +109,7 @@ foreach(look light dark large largest small wide)
         LABELS "gui" TIMEOUT 120)
 endforeach()
 add_test(NAME tst_app COMMAND tst_guards anOldVoiceIsKept theKeyboardStaysOnItsRow
-    everyPlanIsNamed theEndIsSaidOnce
+    everyPlanIsNamed theEndIsSaidOnce freeReadsTwentyTextsADay
     theProQuestionLeavesTheChoiceAsItWas
     historyTakesBackWhatWasRemoved ffmpegGetsOneChain)
 set_tests_properties(tst_app PROPERTIES ENVIRONMENT "${GLATE_TEST_ENV}" LABELS "gui" TIMEOUT 60)

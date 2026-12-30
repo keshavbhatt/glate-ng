@@ -37,7 +37,7 @@ public:
     /// is sent and it returns false.
     bool checkTtsAccess();
 
-    static constexpr int kFreeTierDailyTtsLimit = 6;
+    static constexpr int kFreeTierDailyTtsLimit = 20;
 
     void setHasPaidAccess(bool hasPaidAccess)
     {
