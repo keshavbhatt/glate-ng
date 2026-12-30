@@ -12,12 +12,54 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QUrl>
+#include <QVBoxLayout>
 
 using namespace tk::ui;
 
 void openCheckout(const AccountLicenseManager* manager)
 {
     QDesktopServices::openUrl(QUrl(manager->config().checkoutUrlTemplate.arg(manager->serial())));
+}
+
+// ---- Ktechpit Pass ----
+
+QString passWords(bool owned)
+{
+    const QString see = inlineLink(QStringLiteral("see"), PlansSheet::tr("See the Pass"));
+    if (owned) {
+        return QStringLiteral("<b>%1</b> %2")
+            .arg(PlansSheet::tr("Use other Ktechpit apps too?").toHtmlEscaped(),
+                 PlansSheet::tr("Ktechpit Pass unlocks every one of them in one purchase. %1.").toHtmlEscaped().arg(see));
+    }
+    return QStringLiteral("<b>%1</b> %2")
+        .arg(PlansSheet::tr("Or, if you use other Ktechpit apps too:").toHtmlEscaped(),
+             PlansSheet::tr("Ktechpit Pass unlocks every one of them in one purchase, Glate included. %1. Have it "
+                            "already? %2.")
+                 .toHtmlEscaped()
+                 .arg(see, inlineLink(QStringLiteral("add"), PlansSheet::tr("Add Glate to it"))));
+}
+
+Paragraph* passLine(const AccountLicenseManager* manager, QVBoxLayout* column, QWidget* parent)
+{
+    auto* part = new QWidget(parent);
+    auto* rows = new QVBoxLayout(part);
+    rows->setContentsMargins(0, 0, 0, 0);
+    rows->setSpacing(gap::items());
+    rows->addWidget(hairline(part));
+    auto* words = new Paragraph({}, part);
+    words->setObjectName(QStringLiteral("passLine"));
+    setRole(words, Role::Small);
+    setTone(words, Tone::Muted);
+    words->setRichParagraph(passWords(false));
+    QObject::connect(words, &QLabel::linkActivated, part, [manager](const QString& href) {
+        const QString page = href == QLatin1String("see")
+                                 ? QStringLiteral("checkout.php?slug=ktechpit-pass&source=in_app_glate&accountId=%1")
+                                 : QStringLiteral("user/ktechpit_pass.php?app=glate&acc_id=%1");
+        QDesktopServices::openUrl(QUrl(QStringLiteral("https://ktechpit.com/USS/public/") + page.arg(manager->serial())));
+    });
+    rows->addWidget(words);
+    column->addWidget(part);
+    return words;
 }
 
 // ---- What Pro adds ----
@@ -84,6 +126,11 @@ PlansSheet::PlansSheet(AccountLicenseManager* manager, QWidget* parent)
     }
     body()->addWidget(table);
 
+    if (manager->hasPremiumAccess() && !manager->isEvaluationActive()) {
+        setCloseFoot();
+        return;
+    }
+    passLine(manager, body(), this);
     const FootButtons foot = setFoot(tr("Choose a plan"));
     setButtonIcon(foot.primary, QStringLiteral("external-link"));
     foot.cancel->setText(tr("Close"));

@@ -54,6 +54,7 @@ private:
 
 protected slots:
   void closeEvent(QCloseEvent *event) override;
+  void showEvent(QShowEvent *event) override;
   bool eventFilter(QObject *o, QEvent *e) override;
 private slots:
 
@@ -73,6 +74,9 @@ private slots:
   void on_lineByline_clicked();
   void on_menu_clicked();
   void openAccount();
+  // Says once that the trial or a plan has ended, or that a plan ends soon.
+  void sayEnding();
+  void refreshAccountItem();
   void askForPro(LicenseService::Feature feature);
   void showSheet(tk::ui::Sheet *sheet);
   void bringToFront();
@@ -160,6 +164,11 @@ private:
   AccountLicenseManager::LicenseStatus m_licenseStatus;
   bool                   m_hasPremiumAccess = false;
   bool                   m_licenseKnown     = false;
+  bool                   m_licenseChecking  = false;
+  bool                   m_endingAsked      = false; // Ktechpit was asked before saying it
+  QPointer<tk::ui::NoteBox> m_endingNote;           // on screen, for m_endingShown
+  QString                m_endingShown;
+  QAction               *m_accountItem      = nullptr;
 
   // Offline translation
   glate::offline::ModelStore        *m_modelStore    = nullptr;

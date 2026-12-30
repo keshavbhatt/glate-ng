@@ -16,13 +16,157 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
+#include <QPainter>
 #include <QPushButton>
 #include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cstdlib>
 
 using namespace tk::ui;
+
+namespace {
+
+constexpr qint64 kDay = 24LL * 60 * 60;
+constexpr int kSoonDays = 14; // Account says that a plan ends soon
+constexpr int kNoteDays = 7;  // and the main window says it once
+constexpr int kNewsDays = 30; // what ended longer ago is no news
+// The server tells when a plan ends, not when it began: the time left is shown against a year.
+constexpr double kDaysInYear = 365.0;
+
+int daysUntil(qint64 end)
+{
+    const qint64 left = end - QDateTime::currentSecsSinceEpoch();
+    return int(std::max<qint64>(0, (left + kDay - 1) / kDay));
+}
+
+bool endedLately(qint64 end)
+{
+    const qint64 since = QDateTime::currentSecsSinceEpoch() - end;
+    return end > 0 && since >= 0 && since <= kNewsDays * kDay;
+}
+
+QString dayOf(qint64 seconds)
+{
+    const QDate date = QDateTime::fromSecsSinceEpoch(seconds).date();
+    // The year only where it could be another one.
+    const bool near = std::abs(QDate::currentDate().daysTo(date)) < 180;
+    return QLocale().toString(date, near ? QStringLiteral("d MMMM") : QStringLiteral("d MMMM yyyy"));
+}
+
+QString freeHas()
+{
+    return AccountSheet::tr("online translation, history and %1 readings aloud a day")
+        .arg(LicenseService::kFreeTierDailyTtsLimit);
+}
+
+} // namespace
+
+Standing standingOf(const AccountLicenseManager::LicenseStatus& status)
+{
+    if (status.active) {
+        if (status.licenseType.contains(QLatin1String("lifetime"), Qt::CaseInsensitive) || status.expiryTimestamp <= 0)
+            return Standing::Forever;
+        // Past its end the last answer is old: Pro stays on until Ktechpit is asked again.
+        const int left = daysUntil(status.expiryTimestamp);
+        return left > 0 && left <= kSoonDays ? Standing::EndsSoon : Standing::Until;
+    }
+    if (status.evaluationActive)
+        return Standing::Trial;
+    const bool ended = status.expiryTimestamp > 0 && status.expiryTimestamp <= QDateTime::currentSecsSinceEpoch();
+    return ended ? Standing::Ended : Standing::Free;
+}
+
+QString standingWord(const AccountLicenseManager::LicenseStatus& status)
+{
+    switch (standingOf(status)) {
+    case Standing::Trial:
+        return {};
+    case Standing::Forever:
+        return AccountSheet::tr("Forever");
+    case Standing::Until:
+    case Standing::EndsSoon:
+        return AccountSheet::tr("Until %1").arg(QLocale().toString(
+            QDateTime::fromSecsSinceEpoch(status.expiryTimestamp).date(), QStringLiteral("d MMM yyyy")));
+    case Standing::Free:
+    case Standing::Ended:
+        break;
+    }
+    return AccountSheet::tr("Free");
+}
+
+Ending endingOf(const AccountLicenseManager::LicenseStatus& status)
+{
+    const auto day = [](qint64 seconds) {
+        return QDateTime::fromSecsSinceEpoch(seconds).date().toString(Qt::ISODate);
+    };
+    switch (standingOf(status)) {
+    case Standing::EndsSoon:
+        if (daysUntil(status.expiryTimestamp) > kNoteDays)
+            return {};
+        return {.event = QStringLiteral("plan-ends-") + day(status.expiryTimestamp),
+                .lead = AccountSheet::tr("Your Pro plan ends on %1.").arg(dayOf(status.expiryTimestamp)),
+                .words = AccountSheet::tr("Choose a plan to add more time; it starts when this one ends.")};
+    case Standing::Ended:
+        if (!endedLately(status.expiryTimestamp))
+            return {};
+        return {.event = QStringLiteral("plan-ended-") + day(status.expiryTimestamp),
+                .lead = AccountSheet::tr("Your Pro plan ended on %1.").arg(dayOf(status.expiryTimestamp)),
+                .words = AccountSheet::tr("Glate is Free again: %1.").arg(freeHas())};
+    case Standing::Free:
+        if (!endedLately(status.evaluationEndTimestamp))
+            return {};
+        return {.event = QStringLiteral("trial-ended"),
+                .lead = AccountSheet::tr("Your Pro trial has ended."),
+                .words = AccountSheet::tr("Glate stays free with %1.").arg(freeHas()),
+                .ofTrial = true};
+    case Standing::Trial:
+    case Standing::Forever:
+    case Standing::Until:
+        break;
+    }
+    return {};
+}
+
+// ---- The line of time ----
+
+TimeLeft::TimeLeft(QWidget* parent)
+    : QWidget(parent)
+{
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+}
+
+void TimeLeft::setLeft(double fraction, const QString& words)
+{
+    m_fraction = std::clamp(fraction, 0.0, 1.0);
+    setToolTip(words);
+    setAccessibleName(words);
+    update();
+}
+
+QSize TimeLeft::sizeHint() const
+{
+    return {scaled(120), scaled(4)};
+}
+
+void TimeLeft::paintEvent(QPaintEvent* /*event*/)
+{
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    const double round = height() / 2.0;
+    painter.setBrush(tokens().track);
+    painter.drawRoundedRect(QRectF(rect()), round, round);
+    if (m_fraction <= 0)
+        return;
+    painter.setBrush(tokens().accentStrong);
+    const double wide = std::max<double>(height(), width() * m_fraction);
+    painter.drawRoundedRect(QRectF(layoutDirection() == Qt::RightToLeft ? width() - wide : 0, 0, wide, height()), round,
+                            round);
+}
+
+// ---- Account ----
 
 AccountSheet::AccountSheet(AccountLicenseManager* manager, const Status& status, QWidget* parent)
     : Sheet(tr("Account"), parent)
@@ -41,11 +185,12 @@ AccountSheet::AccountSheet(AccountLicenseManager* manager, const Status& status,
     words->setSpacing(0);
     m_plan = label(QString(), Role::BodyStrong, Tone::Text, this);
     m_about = new Paragraph;
-    m_days = new ProgressLine;
+    m_days = new TimeLeft;
     setRole(m_about, Role::Small);
     setTone(m_about, Tone::Muted);
     words->addWidget(m_plan);
     words->addWidget(m_about);
+    words->addSpacing(gap::related());
     words->addWidget(m_days);
     top->addLayout(words, 1);
     body()->addLayout(top);
@@ -78,7 +223,11 @@ AccountSheet::AccountSheet(AccountLicenseManager* manager, const Status& status,
     setRole(m_check, Role::Small);
     setTone(m_check, Tone::Muted);
     column->addWidget(m_check);
+    m_failed = statusLine(State::Error, QString(), {}, id);
+    column->addWidget(m_failed);
     body()->addWidget(id);
+
+    m_pass = passLine(m_manager, body(), this);
 
     const FootButtons foot = setFoot(tr("Choose a plan"));
     setButtonIcon(foot.primary, QStringLiteral("external-link"));
@@ -90,62 +239,90 @@ AccountSheet::AccountSheet(AccountLicenseManager* manager, const Status& status,
             [this] { QDesktopServices::openUrl(QUrl(m_manager->config().selfServicePortalUrl)); });
     addFootLead(purchases);
 
-    const auto follow = [this](const QString& href) {
-        if (href == QLatin1String("plans"))
-            (new PlansSheet(m_manager))->openOver(this);
-        else
-            m_manager->checkPurchase(m_manager->serial(), /*force=*/true);
-    };
-    connect(m_about, &QLabel::linkActivated, this, follow);
-    connect(m_check, &QLabel::linkActivated, this, follow);
+    connect(m_about, &QLabel::linkActivated, this, &AccountSheet::follow);
+    connect(m_check, &QLabel::linkActivated, this, &AccountSheet::follow);
     connect(m_manager, &AccountLicenseManager::licenseCheckInProgressChanged, this,
             &AccountSheet::setChecking);
     connect(m_manager, &AccountLicenseManager::licenseStatusUpdated, this, &AccountSheet::show);
     show(status);
 }
 
+void AccountSheet::follow(const QString& href)
+{
+    if (href == QLatin1String("plans"))
+        (new PlansSheet(m_manager))->openOver(this);
+    else
+        m_manager->checkPurchase(m_manager->serial(), /*force=*/true);
+}
+
 void AccountSheet::show(const Status& status)
 {
     m_status = status;
-    const bool lifetime = status.licenseType.trimmed().compare(QLatin1String("lifetime"), Qt::CaseInsensitive) == 0;
-    const QLocale locale;
-    const auto day = [&locale](qint64 seconds) {
-        const QDate date = QDateTime::fromSecsSinceEpoch(seconds).date();
-        return locale.toString(date, date.year() == QDate::currentDate().year()
-                                         ? QStringLiteral("d MMMM")
-                                         : QStringLiteral("d MMMM yyyy"));
-    };
-    const bool trial = status.evaluationActive && !status.active;
-    const int left = std::max(0, status.evaluationDaysRemaining);
+    const Standing standing = standingOf(status);
+    const int planDays = daysUntil(status.expiryTimestamp);
     QString plan;
     QString about;
-    if (status.active) {
-        const bool ends = !lifetime && status.expiryTimestamp > 0;
-        plan = lifetime ? tr("Pro, Forever") : ends ? tr("Pro until %1").arg(day(status.expiryTimestamp)) : tr("Pro");
-        about = lifetime ? tr("Thank you. Every Pro feature is yours, in every update.")
-                         : tr("Thank you. Every Pro feature is yours.");
-    } else if (trial) {
-        plan = left == 1 ? tr("Pro trial: 1 day left") : tr("Pro trial: %1 days left").arg(left);
-        about = tr("Everything in Pro is yours to use until %1. After that Glate stays free for online "
-                   "translation.")
-                    .arg(day(status.evaluationEndTimestamp));
-    } else {
+    QString left;
+    double fraction = -1;
+    switch (standing) {
+    case Standing::Trial: {
+        const int days = std::max(0, status.evaluationDaysRemaining);
+        const int all = std::max(1, int(m_manager->config().evaluationDurationSecs / kDay));
+        plan = days == 1 ? tr("Pro trial: 1 day left") : tr("Pro trial: %1 days left").arg(days);
+        about = tr("Everything in Pro is yours to use until %1. After that Glate stays free with %2.")
+                    .arg(dayOf(status.evaluationEndTimestamp), freeHas());
+        fraction = double(days) / all;
+        left = tr("%1 of %2 days left").arg(days).arg(all);
+        break;
+    }
+    case Standing::Free:
         plan = tr("Free");
         about = tr("Online translation, history and %1 readings aloud a day.")
                     .arg(LicenseService::kFreeTierDailyTtsLimit);
+        break;
+    case Standing::Forever:
+        plan = tr("Pro, Forever");
+        about = tr("Thank you. Every Pro feature is yours, in every update.");
+        break;
+    case Standing::Until:
+        plan = tr("Pro, until %1")
+                   .arg(QLocale().toString(QDateTime::fromSecsSinceEpoch(status.expiryTimestamp).date(),
+                                           QStringLiteral("d MMMM yyyy")));
+        about = tr("Thank you. Every Pro feature is yours until then. Choose a plan again before it ends "
+                   "to add more time.");
+        break;
+    case Standing::EndsSoon:
+        plan = planDays == 1 ? tr("Pro ends in 1 day") : tr("Pro ends in %1 days").arg(planDays);
+        about = tr("Your plan runs until %1. After that Glate goes back to Free: %2. Choose a plan to add "
+                   "more time; it starts when this one ends.")
+                    .arg(dayOf(status.expiryTimestamp), freeHas());
+        break;
+    case Standing::Ended:
+        plan = tr("Your Pro plan ended on %1").arg(dayOf(status.expiryTimestamp));
+        about = tr("Glate is Free again: %1. Your history and downloaded languages are all still here; "
+                   "choose a plan to switch Pro back on.")
+                    .arg(freeHas());
+        break;
     }
+    const bool timed = standing == Standing::Until || standing == Standing::EndsSoon;
+    if (timed) {
+        fraction = planDays / kDaysInYear;
+        left = planDays == 1 ? tr("1 day left") : tr("%1 days left").arg(planDays);
+    }
+    const bool forGood = standing == Standing::Forever;
     m_plan->setText(plan);
-    m_about->setRichParagraph(about.toHtmlEscaped() + QLatin1Char(' ') +
-                              inlineLink(QStringLiteral("plans"), tr("See what Pro adds")) + QLatin1Char('.'));
+    QString html = about.toHtmlEscaped();
+    if (!forGood)
+        html += QLatin1Char(' ') + inlineLink(QStringLiteral("plans"), tr("See what Pro adds").replace(QLatin1Char(' '), QChar::Nbsp)) + QLatin1Char('.');
+    m_about->setRichParagraph(html);
 
-    const int days = std::max(1, int(m_manager->config().evaluationDurationSecs / 86400));
-    m_days->setVisible(trial);
-    m_days->setFraction(std::min(1.0, double(left) / days));
-    m_days->setToolTip(tr("%1 of %2 days left").arg(left).arg(days));
+    m_days->setVisible(fraction >= 0);
+    m_days->setLeft(fraction, left);
 
+    m_pass->setRichParagraph(passWords(forGood));
     // Nothing to buy for who has it for good.
-    const bool canBuy = !status.active || !lifetime;
-    primaryButton()->setVisible(canBuy);
+    primaryButton()->setVisible(!forGood);
+    primaryButton()->setText(timed ? tr("Add more time") : tr("Choose a plan"));
     setChecking(false);
 }
 
@@ -174,8 +351,6 @@ void AccountSheet::setChecking(bool checking)
         text += tr("Checking with Ktechpit...");
     } else {
         text += lastCheck() + QLatin1Char(' ');
-        if (m_status.fromNetworkError && m_status.active)
-            text += tr("Pro keeps working.") + QLatin1Char(' ');
         if (!m_status.active)
             text += tr("Bought already?") + QLatin1Char(' ');
     }
@@ -185,6 +360,8 @@ void AccountSheet::setChecking(bool checking)
     m_check->setRichParagraph(html);
 
     const bool failed = !checking && m_status.fromNetworkError;
-    setFootLine(State::Error, !failed ? QString()
-                                      : tr("Could not reach Ktechpit."));
+    m_failed->setVisible(failed);
+    if (failed)
+        m_failed->setText(m_status.active ? tr("Could not reach Ktechpit. Pro keeps working.")
+                                          : tr("Could not reach Ktechpit."));
 }

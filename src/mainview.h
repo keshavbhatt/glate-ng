@@ -89,9 +89,9 @@ public:
   // The last translation, paler while the next one is on its way.
   void setResultOld(bool old);
 
-  // A note over both panes that the user can dismiss, with one action.
+  // A note over both panes that the user can dismiss, with one action and a bold lead.
   void showNote(tk::ui::State kind, const QString &text, const QString &action = {},
-                std::function<void()> onAction = {});
+                std::function<void()> onAction = {}, const QString &lead = {});
   void clearNote();
   [[nodiscard]] tk::ui::NoteBox *note() const { return m_note; }
 

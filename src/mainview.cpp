@@ -479,9 +479,11 @@ void MainView::setResultOld(bool old) {
 }
 
 void MainView::showNote(tk::ui::State kind, const QString &text, const QString &action,
-                        std::function<void()> onAction) {
+                        std::function<void()> onAction, const QString &lead) {
   clearNote();
   m_note = new NoteBox(kind, text, action, m_noteRow);
+  if (!lead.isEmpty())
+    m_note->setRichText(QStringLiteral("<b>%1</b> %2").arg(lead.toHtmlEscaped(), text.toHtmlEscaped()));
   m_note->setDismissible(true);
   connect(m_note, &NoteBox::dismissed, this, &MainView::clearNote);
   if (onAction)

@@ -359,6 +359,17 @@ private:
         checkSheet(QStringLiteral("languages-failed"));
     }
 
+    // A plan for a time that ends in `days`, or ended that long ago.
+    static Status plan(int days)
+    {
+        Status status;
+        status.active = days > 0;
+        status.hasPaidAccess = status.active;
+        status.licenseType = QStringLiteral("time-based");
+        status.expiryTimestamp = QDateTime::currentDateTime().addDays(days).toSecsSinceEpoch();
+        return status;
+    }
+
     void pro()
     {
         auto* manager = m_window->findChild<AccountLicenseManager*>();
@@ -392,8 +403,31 @@ private:
                  std::pair{lifetime, "account-forever"},
                  std::pair{until, "account-until"},
                  std::pair{failed, "account-failed"},
+                 std::pair{plan(5), "account-soon"},
+                 std::pair{plan(-3), "account-ended"},
              }) {
             open(new AccountSheet(manager, status), QString::fromLatin1(name));
+        }
+
+        // The line shown once over the texts.
+        auto* view = m_window->findChild<MainView*>();
+        Status over;
+        over.evaluationEndTimestamp = QDateTime::currentDateTime().addDays(-1).toSecsSinceEpoch();
+        for (const auto& [status, name] :
+             {std::pair{over, "ended-trial"}, std::pair{plan(5), "ending-plan"}}) {
+            view->clearNote();
+            QSettings().remove(QStringLiteral("shell/toldAbout"));
+            emit manager->licenseStatusUpdated(status);
+            const QSignalSpy checked(manager, &AccountLicenseManager::licenseCheckInProgressChanged);
+            emit manager->licenseCheckInProgressChanged(false);
+            if (view->note() == nullptr) { // Ktechpit is asked first: wait until that has failed
+                QTRY_VERIFY(checked.size() >= 3);
+                emit manager->licenseStatusUpdated(status);
+                emit manager->licenseCheckInProgressChanged(false);
+            }
+            QVERIFY2(view->note() != nullptr, name);
+            check(m_window.get(), QString::fromLatin1(name));
+            view->clearNote();
         }
     }
 
@@ -454,6 +488,79 @@ private Q_SLOTS:
         m_window.reset();
         m_faults.removeDuplicates();
         QVERIFY2(m_faults.isEmpty(), qPrintable(u'\n' + m_faults.join(u'\n')));
+    }
+
+    // Where things stand: the word in the menu, and what is said once.
+    void everyPlanIsNamed()
+    {
+        Status trial;
+        trial.evaluationActive = true;
+        trial.hasPaidAccess = true;
+        trial.evaluationEndTimestamp = QDateTime::currentDateTime().addDays(1).toSecsSinceEpoch();
+        QCOMPARE(standingOf(trial), Standing::Trial);
+        // Nothing outside Account says that the trial ends.
+        QVERIFY(standingWord(trial).isEmpty());
+        QVERIFY(endingOf(trial).event.isEmpty());
+
+        Status over = trial;
+        over.evaluationActive = false;
+        over.hasPaidAccess = false;
+        over.evaluationEndTimestamp = QDateTime::currentDateTime().addDays(-1).toSecsSinceEpoch();
+        QCOMPARE(standingOf(over), Standing::Free);
+        QCOMPARE(standingWord(over), QStringLiteral("Free"));
+        QVERIFY(endingOf(over).ofTrial);
+        over.evaluationEndTimestamp = QDateTime::currentDateTime().addDays(-90).toSecsSinceEpoch();
+        QVERIFY(endingOf(over).event.isEmpty()); // old news
+
+        Status lifetime;
+        lifetime.active = true;
+        lifetime.licenseType = QStringLiteral("lifetime");
+        QCOMPARE(standingOf(lifetime), Standing::Forever);
+        QCOMPARE(standingWord(lifetime), QStringLiteral("Forever"));
+
+        QCOMPARE(standingOf(plan(200)), Standing::Until);
+        QVERIFY(standingWord(plan(200)).startsWith(QStringLiteral("Until ")));
+        QCOMPARE(standingOf(plan(14)), Standing::EndsSoon);
+        QVERIFY(endingOf(plan(14)).event.isEmpty());
+        QVERIFY(!endingOf(plan(7)).event.isEmpty());
+        QCOMPARE(standingOf(plan(-3)), Standing::Ended);
+        QCOMPARE(standingWord(plan(-3)), QStringLiteral("Free"));
+        QVERIFY(!endingOf(plan(-3)).event.isEmpty());
+        QVERIFY(endingOf(plan(-90)).event.isEmpty());
+    }
+
+    void theEndIsSaidOnce()
+    {
+        QSettings().remove(QStringLiteral("shell/toldAbout"));
+        Status over;
+        over.evaluationEndTimestamp = QDateTime::currentDateTime().addDays(-1).toSecsSinceEpoch();
+        const auto answer = [this](const Status& status) {
+            auto* manager = m_window->findChild<AccountLicenseManager*>();
+            emit manager->licenseStatusUpdated(status);
+            emit manager->licenseCheckInProgressChanged(false);
+        };
+        const auto start = [this] {
+            m_window = std::make_unique<MainWindow>();
+            m_window->show();
+            QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        };
+        start();
+        const auto* view = m_window->findChild<MainView*>();
+        answer(over); // asks Ktechpit first
+        QVERIFY(view->note() == nullptr);
+        answer(over);
+        QVERIFY(view->note() != nullptr);
+        // Bought meanwhile: the line goes.
+        answer(plan(200));
+        QVERIFY(view->note() == nullptr);
+
+        start();
+        view = m_window->findChild<MainView*>();
+        answer(over);
+        answer(over);
+        QVERIFY(view->note() == nullptr);
+        m_window.reset();
+        QSettings().remove(QStringLiteral("shell/toldAbout"));
     }
 
     // The old list of voices named a language by its place.

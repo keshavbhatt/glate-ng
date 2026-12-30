@@ -256,6 +256,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
   LicenseService::instance()->setAccountManager(m_licenseManager);
   connect(m_licenseManager, &AccountLicenseManager::licenseStatusUpdated,
           this, &MainWindow::onLicenseStatusUpdated);
+  connect(m_licenseManager, &AccountLicenseManager::licenseCheckInProgressChanged, this,
+          [this](bool checking) {
+            m_licenseChecking = checking;
+            if (!checking)
+              sayEnding();
+          });
 
   // Restore / generate the serial and kick off a background licence check.
   m_licenseManager->ensureSerial();
@@ -1043,6 +1049,52 @@ void MainWindow::openAccount() {
   showSheet(new AccountSheet(m_licenseManager, m_licenseStatus));
 }
 
+void MainWindow::showEvent(QShowEvent *event) {
+  QMainWindow::showEvent(event);
+  // Started in the tray, there was nobody to tell. After the event, once the window is laid out.
+  QTimer::singleShot(0, this, &MainWindow::sayEnding);
+}
+
+void MainWindow::sayEnding() {
+  if (!m_licenseKnown || m_licenseChecking)
+    return;
+  const Ending ending = endingOf(m_licenseStatus);
+  const bool overdue = m_licenseStatus.active && standingOf(m_licenseStatus) == Standing::Until &&
+                       m_licenseStatus.expiryTimestamp <= QDateTime::currentSecsSinceEpoch();
+  QStringList told = m_settings.value("shell/toldAbout").toStringList();
+  if (!overdue && (ending.event.isEmpty() || told.contains(ending.event)))
+    return;
+  // The last answer may be a week old, and a plan bought since then: ask before saying it.
+  if (!m_endingAsked) {
+    m_endingAsked = true;
+    m_licenseManager->checkPurchase(m_licenseManager->serial(), /*force=*/true);
+    return;
+  }
+  // One note at a time: this one can wait for the next start.
+  if (ending.event.isEmpty() || !isVisible() || ui->note() != nullptr)
+    return;
+  told.append(ending.event);
+  m_settings.setValue("shell/toldAbout", told);
+  m_endingShown = ending.event;
+  ui->showNote(tk::ui::State::Note, ending.words,
+               ending.ofTrial ? tr("What Pro adds") : tr("Choose a plan"),
+               [this, trial = ending.ofTrial] {
+                 if (trial)
+                   showSheet(new PlansSheet(m_licenseManager));
+                 else
+                   openCheckout(m_licenseManager);
+               },
+               ending.lead);
+  m_endingNote = ui->note();
+}
+
+void MainWindow::refreshAccountItem() {
+  if (m_accountItem == nullptr) // the first answer can come before the menu is built
+    return;
+  const QString word = m_licenseKnown ? standingWord(m_licenseStatus) : QString();
+  m_accountItem->setText(word.isEmpty() ? tr("Account") : tr("Account") + QLatin1Char('\t') + word);
+}
+
 // Over the sheet that is open, which comes back afterwards, or over the window.
 void MainWindow::showSheet(tk::ui::Sheet *sheet) {
   for (auto *open : findChildren<tk::ui::Sheet *>()) {
@@ -1077,13 +1129,17 @@ void MainWindow::onLicenseStatusUpdated(
     LicenseService::instance()->setHasPaidAccess(status.hasPaidAccess);
 
     m_licenseStatus = status;
+    m_licenseKnown = true;
+    refreshAccountItem();
+    // Bought while the note says that it ended: the note goes.
+    if (m_endingNote != nullptr && m_endingNote == ui->note() && endingOf(status).event != m_endingShown)
+      ui->clearNote();
 
     qCInfo(glate::shell::lcLicense)
         << "licence status:"
         << (status.active           ? "Pro"
             : status.evaluationActive ? "Evaluation"
                                       : "Free");
-    m_licenseKnown = true;
     refreshMark();
     updateWelcomeCard();
     if (!m_pendingOfflineText.isNull()) {
@@ -1445,7 +1501,8 @@ void MainWindow::buildMenus() {
   item(m_menu, "settings", tr("Settings"), [this] { openSettings(); },
        QKeySequence(Qt::CTRL | Qt::Key_Comma));
   item(m_menu, "laptop", tr("Offline languages..."), [this] { showOfflineLanguages(); });
-  item(m_menu, "user", tr("Account"), [this] { openAccount(); });
+  m_accountItem = item(m_menu, "user", tr("Account"), [this] { openAccount(); });
+  refreshAccountItem();
   m_menu->addSeparator();
   item(m_menu, "sparkles", tr("Welcome tour"), [this] { showTour(); });
   item(m_menu, "keyboard", tr("Keyboard shortcuts"), [this] { m_shell->showShortcuts(); },

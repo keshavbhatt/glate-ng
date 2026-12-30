@@ -8,6 +8,11 @@
 #include <tk/ui/overlays.h>
 
 class AccountLicenseManager;
+class QVBoxLayout;
+
+namespace tk::ui {
+class Paragraph;
+} // namespace tk::ui
 
 // What Pro adds (DOCS/mocks/account.html): the free features and the paid ones side by side.
 class PlansSheet : public tk::ui::Sheet
@@ -38,6 +43,11 @@ private:
     AccountLicenseManager* m_manager;
     bool m_checking = false;
 };
+
+// Ktechpit Pass, the other way to Pro: a quiet line under a hairline that says it is for every app,
+// so that its price is not taken for Glate's. `owned`: Pro is bought for good.
+QString passWords(bool owned);
+tk::ui::Paragraph* passLine(const AccountLicenseManager* manager, QVBoxLayout* column, QWidget* parent);
 
 // Opens the checkout in the browser, for this copy of Glate.
 void openCheckout(const AccountLicenseManager* manager);
