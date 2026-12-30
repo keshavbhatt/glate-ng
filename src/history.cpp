@@ -10,10 +10,26 @@
 
 #include <algorithm>
 
-History::History(QObject *parent) : QObject(parent) { loadHistory(); }
+History::History(QObject *parent) : QObject(parent) {
+  loadHistory();
+  dropStrayLines(); // earlier versions left them behind
+}
 
 QString History::pathOf(const QString &id) {
   return QDir(utils::returnPath("history")).filePath(id + ".json");
+}
+
+QString History::linesPathOf(const QString &id) {
+  return QDir(utils::returnPath("cache")).filePath(id + ".glate");
+}
+
+void History::dropStrayLines() const {
+  QDir cache(utils::returnPath("cache"));
+  const QStringList files = cache.entryList(QStringList() << "*.glate", QDir::Files);
+  for (const QString &file : files) {
+    if (!QFile::exists(pathOf(QFileInfo(file).completeBaseName())))
+      cache.remove(file);
+  }
 }
 
 void History::insertItem(const QStringList &meta, bool fromHistory, const QString &translationId) {
@@ -32,6 +48,11 @@ void History::insertItem(const QStringList &meta, bool fromHistory, const QStrin
 
 void History::restore(const HistoryRecord &record) {
   save(record);
+  if (!record.lines.isEmpty()) {
+    QSaveFile file(linesPathOf(record.id));
+    if (!file.open(QIODevice::WriteOnly) || file.write(record.lines) < 0 || !file.commit())
+      qCWarning(glate::shell::lcApp) << "cannot keep the lines of a translation:" << file.error();
+  }
   m_records.removeIf([&record](const HistoryRecord &other) { return other.id == record.id; });
   const auto at = std::find_if(m_records.cbegin(), m_records.cend(), [&record](const auto &other) {
     return other.when <= record.when;
@@ -109,9 +130,25 @@ void History::loadHistory() {
 bool History::remove(const QString &id) {
   if (!QFile::remove(pathOf(id)))
     return false;
+  QFile::remove(linesPathOf(id));
   m_records.removeIf([&id](const HistoryRecord &record) { return record.id == id; });
   emit changed();
   return true;
+}
+
+std::optional<HistoryRecord> History::take(const QString &id) {
+  const auto at = std::find_if(m_records.cbegin(), m_records.cend(),
+                               [&id](const HistoryRecord &record) { return record.id == id; });
+  if (at == m_records.cend())
+    return std::nullopt;
+  HistoryRecord record = *at;
+  QFile lines(linesPathOf(id));
+  if (lines.open(QIODevice::ReadOnly))
+    record.lines = lines.readAll();
+  lines.close();
+  if (!remove(id))
+    return std::nullopt;
+  return record;
 }
 
 bool History::clear() {
@@ -119,6 +156,7 @@ bool History::clear() {
   bool all = true;
   for (const HistoryRecord &record : std::as_const(m_records))
     all = QFile::remove(pathOf(record.id)) && all;
+  dropStrayLines();
   loadHistory();
   return all;
 }

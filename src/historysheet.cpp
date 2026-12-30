@@ -156,13 +156,13 @@ void HistorySheet::openRow(int index) {
 void HistorySheet::removeRow(int index) {
   if (index < 0 || index >= m_shown.size())
     return;
-  const HistoryRecord record = m_shown.at(index);
-  if (!m_history->remove(record.id)) {
+  const std::optional<HistoryRecord> record = m_history->take(m_shown.at(index).id);
+  if (!record) {
     showToast(window(), tr("Could not remove it from the history"), {}, {}, State::Error);
     return;
   }
   showToast(window(), tr("Removed from history"), tr("Undo"),
-            [history = m_history, record] { history->restore(record); });
+            [history = m_history, record = *record] { history->restore(record); });
 }
 
 void HistorySheet::askToClear() {
