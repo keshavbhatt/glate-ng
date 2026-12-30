@@ -56,32 +56,32 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/screenshots/00-hero.png</image>
+      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/dist/screenshots/store/01-translate.png</image>
       <caption>Translate between 100+ languages, side by side</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/screenshots/01-offline.png</image>
+      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/dist/screenshots/store/02-offline.png</image>
       <caption>Offline mode: translate on your computer, without internet</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/screenshots/02-languages.png</image>
+      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/dist/screenshots/store/03-line-by-line.png</image>
+      <caption>Line by line view, to copy or hear each line</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/dist/screenshots/store/04-languages.png</image>
       <caption>Download only the offline languages you need</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/screenshots/03-linebyline.png</image>
-      <caption>Line-by-line view with copy and read aloud</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/screenshots/04-history.png</image>
+      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/dist/screenshots/store/05-history.png</image>
       <caption>Searchable translation history</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/screenshots/05-share.png</image>
-      <caption>Share by email or link, save as text, or export speech as audio</caption>
+      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/dist/screenshots/store/06-share.png</image>
+      <caption>Share by email or link, or save as text or audio</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/screenshots/06-settings.png</image>
-      <caption>Light or dark, two themes and your accent colour</caption>
+      <image>https://raw.githubusercontent.com/keshavbhatt/glate-ng/main/dist/screenshots/store/07-settings.png</image>
+      <caption>Voices, shortcut keys and a light or dark look</caption>
     </screenshot>
   </screenshots>
 

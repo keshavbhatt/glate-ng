@@ -5,7 +5,7 @@
 #   make test      build, then ctest
 #   make lint      clang-format, clang-tidy (new code only, ADR-002), shellcheck, reuse (ADR-006)
 #   make format    apply clang-format to new code
-#   make screenshots  store screenshots into screenshots/ (scripts/screenshots.sh)
+#   make screenshots  store screenshots into dist/screenshots/store/ (scripts/store-grabs.sh)
 
 BUILD_DIR ?= build-sdk
 # Every core for tests and clang-tidy; the build uses them already (dev-build.sh).
@@ -44,4 +44,4 @@ clean:
 	rm -rf $(BUILD_DIR) compile_commands.json
 
 screenshots: build
-	GLATE_BUILD_DIR=$(abspath $(BUILD_DIR)) scripts/screenshots.sh
+	GLATE_BUILD_DIR=$(abspath $(BUILD_DIR)) scripts/store-grabs.sh

@@ -16,7 +16,7 @@ make lint      # clang-format, clang-tidy on the strict set, shellcheck, reuse l
 scripts/dev-run.sh                      # run against the kf6-core24 runtime snap
 python3 tools/models/models.py install third_party/test-models en-de de-en   # models for tst_offline_translator
 python3 -m unittest discover -s tools/models
-make screenshots   # store screenshots: GLATE_DEBUG_* hooks (MainWindow::debugRun) + scripts/screenshots.py
+make screenshots   # store screenshots: GLATE_DEBUG_* hooks (MainWindow::debugRun) + scripts/store-grabs.sh; studio store_pictures.py composes them
 ```
 
 Headless checks use the `GLATE_DEBUG_*` hooks documented above `MainWindow::debugRun()`, with a
