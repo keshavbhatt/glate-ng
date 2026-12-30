@@ -69,6 +69,7 @@ constexpr Look kLooks[] = {
     {.name = "large", .theme = tk::ui::Theme::Light, .text = 1.25, .window = {1024, 640}},
     {.name = "largest", .theme = tk::ui::Theme::Dark, .text = 1.5, .window = {1024, 640}},
     {.name = "small", .theme = tk::ui::Theme::Light, .text = 1.0, .window = {720, 460}},
+    {.name = "tightest", .theme = tk::ui::Theme::Light, .text = 1.1, .window = {720, 460}},
     {.name = "wide", .theme = tk::ui::Theme::Dark, .text = 1.1, .window = {1920, 1040}},
 };
 

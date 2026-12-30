@@ -81,6 +81,7 @@ private slots:
   void showSheet(tk::ui::Sheet *sheet);
   void bringToFront();
   void quit();
+  void fitMinimum();
 
   // Account / licence
   void onLicenseStatusUpdated(const AccountLicenseManager::LicenseStatus &status);

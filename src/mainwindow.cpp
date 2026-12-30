@@ -34,6 +34,8 @@
 #include <QMenu>
 #include <QPainter>
 #include <QMimeData>
+#include <QPlainTextEdit>
+#include <QScreen>
 #include <QTabWidget>
 #include <QTimer>
 #include <QApplication>
@@ -152,7 +154,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
   shortcut->setAutoRepeat(false); // holding the keys translates once
   connect(shortcut, &QShortcut::activated, ui->translate, &QAbstractButton::click);
   connect(ui->translate, &QAbstractButton::clicked, this, &MainWindow::translate_clicked);
-  setMinimumSize(720, 460);
+  fitMinimum();
+  connect(tk::ui::notifier(), &tk::ui::StyleNotifier::scaleChanged, this, &MainWindow::fitMinimum,
+          Qt::QueuedConnection);
   new ShadowPasses(this);
 
   ui->src1->installEventFilter(this);
@@ -455,6 +459,15 @@ void MainWindow::translateSelection() {
   }
   setSourceText(text);
   ui->lang1->setCurrentIndex(0);
+  // A sheet over the result closes, unless something was written in it.
+  for (tk::ui::Sheet *sheet : findChildren<tk::ui::Sheet *>()) {
+    const auto plain = sheet->findChildren<QPlainTextEdit *>();
+    const auto rich = sheet->findChildren<QTextEdit *>();
+    const auto written = [](const auto *field) { return field->document()->isModified(); };
+    if (sheet->isVisible() && std::ranges::none_of(plain, written) &&
+        std::ranges::none_of(rich, written))
+      sheet->finish(false);
+  }
   translate_clicked(); // also while another one is on its way, which it replaces
 }
 
@@ -489,6 +502,14 @@ void MainWindow::bringToFront() {
   show();
   raise();
   activateWindow();
+}
+
+// Larger text needs a larger window for the languages to stay side by side.
+void MainWindow::fitMinimum() {
+  QSize least(std::max(720, tk::ui::scaled(680)), std::max(460, tk::ui::scaled(426)));
+  if (const QScreen *place = screen())
+    least = least.boundedTo(place->availableSize());
+  setMinimumSize(least);
 }
 
 void MainWindow::quit() {
@@ -1435,6 +1456,7 @@ void MainWindow::translateOffline(const QString &text) {
       };
       connect(m_modelManager, &glate::offline::ModelManager::catalogChanged, once, goOn);
       connect(m_modelManager, &glate::offline::ModelManager::catalogFailed, once, goOn);
+      QTimer::singleShot(5000, once, goOn); // a slow server is not waited for
       m_modelManager->refreshCatalog();
       return;
     }
@@ -1520,11 +1542,11 @@ void MainWindow::sayAlreadyIn(const QString &code, const QStringList &candidates
   ui->src2->clear();
   auto *state = new tk::ui::EmptyState(
       QStringLiteral("languages"), tr("This is %1 already").arg(languageName(code)),
-      tr("Choose another language to translate it to."));
+      tr("Choose what to translate it to."));
   QPushButton *target = tk::ui::button(tr("Translate to..."));
   connect(target, &QPushButton::clicked, ui->lang2, &QComboBox::showPopup);
   state->addAction(target);
-  QPushButton *wrong = tk::ui::button(tr("It is another language"), tk::ui::Kind::Flat);
+  QPushButton *wrong = tk::ui::button(tr("Another language"), tk::ui::Kind::Flat);
   connect(wrong, &QPushButton::clicked, this, [this, candidates] { askForLanguage(candidates, false); },
           Qt::QueuedConnection);
   state->addAction(wrong);
@@ -1542,7 +1564,7 @@ void MainWindow::sayNotOffline(const QStringList &codes) {
   auto *state = new tk::ui::EmptyState(
       QStringLiteral("languages"),
       tr("Not available offline: %1").arg(QLocale().createSeparatedList(names)),
-      tr("Glate can translate it online only. Offline mode stays on for your next text."));
+      tr("Glate can translate it online only. Your next text is offline again."));
   QPushButton *online = tk::ui::button(tr("Translate online"));
   online->setToolTip(tr("This text only; offline mode stays on"));
   connect(online, &QPushButton::clicked, this, [this] {
@@ -1550,7 +1572,7 @@ void MainWindow::sayNotOffline(const QStringList &codes) {
     translate_clicked();
   }, Qt::QueuedConnection);
   state->addAction(online);
-  QPushButton *list = tk::ui::button(tr("Offline languages..."), tk::ui::Kind::Flat);
+  QPushButton *list = tk::ui::button(tr("Languages..."), tk::ui::Kind::Flat);
   connect(list, &QPushButton::clicked, this, [this] { showOfflineLanguages(); });
   state->addAction(list);
   ui->showState(state);

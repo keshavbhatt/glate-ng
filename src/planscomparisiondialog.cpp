@@ -109,7 +109,7 @@ PlansSheet::PlansSheet(AccountLicenseManager* manager, QWidget* parent)
         for (const QString& value : {row.free, row.pro}) {
             QWidget* cell = nullptr;
             if (value == yes) {
-                cell = new Icon(QStringLiteral("check"), Tone::Text, 16, table);
+                cell = new Icon(QStringLiteral("check"), Tone::Text, size::icon(), table);
                 cell->setToolTip(tr("Included"));
                 cell->setAccessibleName(tr("Included"));
             } else {

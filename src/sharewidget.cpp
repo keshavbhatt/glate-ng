@@ -44,7 +44,7 @@ Share::Share(const QString &text, const QString &langCode, QWidget *parent)
   m_mail->setLeadingIcon(QStringLiteral("mail"));
   m_mail->setNote(tr("Opens your mail app with the text in it."));
   m_mail->setClickable(true);
-  m_mail->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, 16));
+  m_mail->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, size::icon()));
   connect(m_mail, &ListRow::clicked, this, &Share::sendMail);
   rows->addWidget(m_mail);
   m_link = new ListRow(QString(), m_rows);
@@ -55,7 +55,7 @@ Share::Share(const QString &text, const QString &langCode, QWidget *parent)
     m_audio->setTitleMark(proMark());
   m_audio->setNote(tr("An MP3, WAV, FLAC or M4A file of the text read aloud."));
   m_audio->setClickable(true);
-  m_audio->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, 16));
+  m_audio->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, size::icon()));
   connect(m_audio, &ListRow::clicked, this, [this] {
     if (LicenseService::instance()->checkAccess(LicenseService::Feature::Audio))
       (new AudioExportDialog(this->text(), m_langCode))->openOver(this);
@@ -199,7 +199,7 @@ void Share::showLink() {
       row->setTitleMark(proMark());
     row->setNote(tr("Puts the text on paste.rs, where anyone with the link can read it."));
     row->setClickable(true);
-    row->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, 16));
+    row->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, size::icon()));
     connect(row, &ListRow::clicked, this, &Share::createLink);
   }
   settle(m_link, keyboard);
@@ -251,7 +251,7 @@ void Share::showSaved() {
   else
     row->setNote(m_saveError, State::Error, true);
   row->setClickable(true);
-  row->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, 16));
+  row->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, size::icon()));
   connect(row, &ListRow::clicked, this, &Share::saveText);
   settle(row, keyboard);
 }

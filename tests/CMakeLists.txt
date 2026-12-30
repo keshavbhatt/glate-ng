@@ -103,7 +103,7 @@ glate_set_warnings(tst_guards)
 glate_add_resources(tst_guards ${GLATE_GLYPHS})
 target_compile_definitions(tst_guards PRIVATE GLATE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(tst_guards PRIVATE glate_app ktechpit_style_testing Qt6::Test)
-foreach(look light dark large largest small wide)
+foreach(look light dark large largest small tightest wide)
     add_test(NAME tst_guards_${look} COMMAND tst_guards guards:${look})
     set_tests_properties(tst_guards_${look} PROPERTIES ENVIRONMENT "${GLATE_TEST_ENV}"
         LABELS "gui" TIMEOUT 120)

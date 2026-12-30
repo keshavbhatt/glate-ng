@@ -269,6 +269,8 @@ QWidget *MainView::buildBar() {
   switch_lang->setObjectName(QStringLiteral("switch_lang"));
   lang2 = languageBox(tr("Language of the translation"), pair);
   lang2->setObjectName(QStringLiteral("lang2"));
+  for (QComboBox *box : {lang1, lang2})
+    connect(box, &QComboBox::currentTextChanged, box, &QWidget::setToolTip); // it may not fit
   middle->addWidget(lang1);
   middle->addWidget(switch_lang);
   middle->addWidget(lang2);
@@ -416,10 +418,15 @@ void MainView::fold() {
     showCount();
   }
   mark->setFolded(tight);
-  for (QComboBox *box : {lang1, lang2})
-    box->setFixedWidth(scaled(tight ? 170 : 190));
   for (QPushButton *button : {lineByline, history})
     button->setText(tight ? QString() : button->property("words").toString());
+  // Large text on a small screen: the languages take what the tools on both sides leave.
+  const auto widthOf = [](const QWidget *part) { return part->sizeHint().width(); };
+  const int sides = 2 * std::max(widthOf(history) + widthOf(lineByline), widthOf(mark) + widthOf(menu));
+  const int gaps = 2 * scaled(14) + 6 * gap::related();
+  const int room = (width() - sides - gaps - widthOf(switch_lang)) / 2;
+  for (QComboBox *box : {lang1, lang2})
+    box->setFixedWidth(std::clamp(room, scaled(80), scaled(tight ? 170 : 190)));
 }
 
 void MainView::setLanguageIcons() {
@@ -451,6 +458,7 @@ void MainView::showState(QWidget *state) {
   clearState();
   m_state = state;
   state->setParent(m_statePage);
+  state->setMinimumWidth(1); // the pane says how wide, and it stacks its buttons to fit
   m_stateLayout->addWidget(state, 1);
   state->show();
   m_stack->setCurrentIndex(1);
@@ -546,7 +554,7 @@ QWidget *welcomeState(const std::function<void()> &tour, QWidget *parent) {
   int row = 0;
   for (const auto &[icon, words] : tips) {
     auto *text = new Paragraph(words, steps);
-    auto *glyph = new Icon(icon, Tone::Accent, 16, steps);
+    auto *glyph = new Icon(icon, Tone::Accent, size::icon(), steps);
     glyph->setLineOf(text);
     grid->addWidget(glyph, row, 0, Qt::AlignTop);
     const bool pro = icon == QLatin1String("laptop");
