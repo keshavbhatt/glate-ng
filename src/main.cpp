@@ -10,6 +10,7 @@
 #include <QSettings>
 #include <QString>
 #include <QTimer>
+#include <QLibraryInfo>
 #include <QTranslator>
 
 #include "glateshell.h"
@@ -50,6 +51,7 @@ int main(int argc, char *argv[]) {
 
   // Load the UI translation. "system" follows the OS locale.
   QTranslator translator;
+  QTranslator ofQt; // the words of Qt's own menus
   const QString uiLang = QSettings().value("ui_language", "system").toString();
   QStringList localeCandidates;
   if (uiLang.isEmpty() || uiLang == QLatin1String("system"))
@@ -60,6 +62,11 @@ int main(int argc, char *argv[]) {
     const QString baseName = QStringLiteral("Glate_") + QLocale(locale).name();
     if (translator.load(QStringLiteral(":/i18n/") + baseName)) {
       a.installTranslator(&translator);
+      if (ofQt.load(QLocale(locale), QStringLiteral("qtbase"), QStringLiteral("_"),
+                    QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+        a.installTranslator(&ofQt);
+      if (localeCandidates.size() == 1) // chosen by hand: dates and numbers follow it
+        QLocale::setDefault(QLocale(locale));
       break;
     }
   }

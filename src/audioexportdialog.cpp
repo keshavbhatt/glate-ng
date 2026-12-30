@@ -50,7 +50,11 @@ QWidget *sliderRow(const QString &name, LineSlider **slider, int least, int most
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(gap::items());
   QLabel *title = label(name, Role::Body, Tone::Text, row);
-  title->setFixedWidth(scaled(80));
+  int widest = scaled(80); // the sliders of the sheet start in one line
+  for (const QString &other : {AudioExportDialog::tr("Speed"), AudioExportDialog::tr("Volume"),
+                               AudioExportDialog::tr("Delay"), AudioExportDialog::tr("Strength")})
+    widest = std::max(widest, title->fontMetrics().horizontalAdvance(other) + gap::items());
+  title->setFixedWidth(widest);
   auto *line = new LineSlider(name, row);
   line->setRange(least, most);
   QLabel *value = label(words(most), Role::Body, Tone::Muted, row);

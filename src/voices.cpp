@@ -15,7 +15,7 @@ namespace {
 constexpr auto kEveryKey = "voices/every";
 constexpr auto kGroup = "voices/language";
 
-QString tr(const char *text) { return QCoreApplication::translate("Voices", text); }
+QString tr(const char *text) { return QCoreApplication::translate("glate::voices", text); }
 
 struct Accent {
   const char *language;
@@ -24,15 +24,15 @@ struct Accent {
 };
 // The accents the speech service has a voice of its own for (checked 2026-12-30).
 constexpr Accent kAccents[] = {
-    {"en", "en-US", QT_TRANSLATE_NOOP("Voices", "American")},
-    {"en", "en-GB", QT_TRANSLATE_NOOP("Voices", "British")},
-    {"en", "en-AU", QT_TRANSLATE_NOOP("Voices", "Australian")},
-    {"es", "es-ES", QT_TRANSLATE_NOOP("Voices", "European")},
-    {"es", "es-US", QT_TRANSLATE_NOOP("Voices", "Latin American")},
-    {"fr", "fr-FR", QT_TRANSLATE_NOOP("Voices", "European")},
-    {"fr", "fr-CA", QT_TRANSLATE_NOOP("Voices", "Canadian")},
-    {"pt", "pt-BR", QT_TRANSLATE_NOOP("Voices", "Brazilian")},
-    {"pt", "pt-PT", QT_TRANSLATE_NOOP("Voices", "European")},
+    {"en", "en-US", QT_TRANSLATE_NOOP("glate::voices", "American")},
+    {"en", "en-GB", QT_TRANSLATE_NOOP("glate::voices", "British")},
+    {"en", "en-AU", QT_TRANSLATE_NOOP("glate::voices", "Australian")},
+    {"es", "es-ES", QT_TRANSLATE_NOOP("glate::voices", "European")},
+    {"es", "es-US", QT_TRANSLATE_NOOP("glate::voices", "Latin American")},
+    {"fr", "fr-FR", QT_TRANSLATE_NOOP("glate::voices", "European")},
+    {"fr", "fr-CA", QT_TRANSLATE_NOOP("glate::voices", "Canadian")},
+    {"pt", "pt-BR", QT_TRANSLATE_NOOP("glate::voices", "Brazilian")},
+    {"pt", "pt-PT", QT_TRANSLATE_NOOP("glate::voices", "European")},
 };
 
 QString keyOf(const QString &language) {

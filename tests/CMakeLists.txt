@@ -101,9 +101,10 @@ qt_add_executable(tst_guards tst_guards.cpp)
 set_target_properties(tst_guards PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON AUTOMOC ON)
 glate_set_warnings(tst_guards)
 glate_add_resources(tst_guards ${GLATE_GLYPHS})
-target_compile_definitions(tst_guards PRIVATE GLATE_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(tst_guards PRIVATE GLATE_VERSION="${PROJECT_VERSION}"
+    GLATE_QM_DIR="${PROJECT_BINARY_DIR}/src")
 target_link_libraries(tst_guards PRIVATE glate_app ktechpit_style_testing Qt6::Test)
-foreach(look light dark large largest small tightest wide)
+foreach(look light dark large largest small tightest wide german french italian portuguese)
     add_test(NAME tst_guards_${look} COMMAND tst_guards guards:${look})
     set_tests_properties(tst_guards_${look} PROPERTIES ENVIRONMENT "${GLATE_TEST_ENV}"
         LABELS "gui" TIMEOUT 120)

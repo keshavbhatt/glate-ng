@@ -43,6 +43,7 @@
 #include <QTest>
 #include <QTextEdit>
 #include <QToolButton>
+#include <QTranslator>
 #include <QWindow>
 
 #include <AppCatalog.h>
@@ -62,6 +63,7 @@ struct Look
     tk::ui::Theme theme;
     qreal text;
     QSize window;
+    const char* language = nullptr; // the interface in it: longer words than English
 };
 constexpr Look kLooks[] = {
     {.name = "light", .theme = tk::ui::Theme::Light, .text = 1.0, .window = {1024, 640}},
@@ -71,6 +73,34 @@ constexpr Look kLooks[] = {
     {.name = "small", .theme = tk::ui::Theme::Light, .text = 1.0, .window = {720, 460}},
     {.name = "tightest", .theme = tk::ui::Theme::Light, .text = 1.1, .window = {720, 460}},
     {.name = "wide", .theme = tk::ui::Theme::Dark, .text = 1.1, .window = {1920, 1040}},
+    {
+        .name = "german",
+        .theme = tk::ui::Theme::Light,
+        .text = 1.1,
+        .window = {720, 460},
+        .language = "de_DE",
+    },
+    {
+        .name = "french",
+        .theme = tk::ui::Theme::Dark,
+        .text = 1.5,
+        .window = {1024, 640},
+        .language = "fr_FR",
+    },
+    {
+        .name = "italian",
+        .theme = tk::ui::Theme::Light,
+        .text = 1.1,
+        .window = {720, 460},
+        .language = "it_IT",
+    },
+    {
+        .name = "portuguese",
+        .theme = tk::ui::Theme::Dark,
+        .text = 1.5,
+        .window = {1024, 640},
+        .language = "pt_BR",
+    },
 };
 
 QString source()
@@ -168,11 +198,14 @@ private:
         checkSheet(what);
     }
 
-    [[nodiscard]] QAction* menuItem(const QString& name) const
+    // Found by its English name in any language of the interface.
+    [[nodiscard]] QAction* menuItem(const char* name) const
     {
         for (QAction* action : m_window->actions()) {
-            if (action->text().startsWith(name)) {
-                return action;
+            for (const char* context : {"GlateShell", "MainWindow", "AboutSheet", "AccountSheet"}) {
+                if (action->text().startsWith(QCoreApplication::translate(context, name))) {
+                    return action;
+                }
             }
         }
         return nullptr;
@@ -237,15 +270,16 @@ private:
         view->src2->setPlainText(result());
         check(m_window.get(), QStringLiteral("main-result"));
         view->setCaption(
-            QStringLiteral("Google is limiting requests, so this was translated on this computer"));
+            MainWindow::tr("Google is limiting requests, so this was translated on this computer"));
         view->showNote(
             tk::ui::State::Warning,
-            QStringLiteral("Glate translates 5,000 characters at a time. The last 214 were left out."),
-            QStringLiteral("Put the rest in next"), [] {});
+            MainWindow::tr("Glate translates 5,000 characters at a time. The last %L1 were left out.")
+                .arg(214),
+            MainWindow::tr("Put the rest in next"), [] {});
         check(m_window.get(), QStringLiteral("main-note"));
         view->clearNote();
         view->setCaption({});
-        tk::ui::showToast(m_window.get(), QStringLiteral("Translation copied"));
+        tk::ui::showToast(m_window.get(), MainWindow::tr("Translation copied"));
         check(m_window.get(), QStringLiteral("main-toast"));
         for (const auto* toast : m_window->findChildren<tk::ui::Toast*>()) {
             const QRect shown(toast->mapTo(m_window.get(), QPoint()), toast->size());
@@ -259,7 +293,7 @@ private:
         }
         QTRY_VERIFY(m_window->findChildren<tk::ui::Toast*>().isEmpty());
         const int idle = view->translate->width();
-        tk::ui::setBusy(view->translate, QStringLiteral("Translate"));
+        tk::ui::setBusy(view->translate, view->translate->text());
         view->setResultOld(true);
         check(m_window.get(), QStringLiteral("main-working"));
         if (view->translate->width() != idle) {
@@ -303,7 +337,7 @@ private:
                  "Account",
                  "Welcome tour",
              }) {
-            QAction* item = menuItem(QString::fromLatin1(name));
+            QAction* item = menuItem(name);
             QVERIFY2(item != nullptr, name);
             item->trigger();
             checkSheet(QString::fromLatin1(name).toLower().replace(u' ', u'-').remove(u'\''));
@@ -473,6 +507,21 @@ private Q_SLOTS:
         const Look& now = kLooks[look];
         m_where = QString::fromLatin1(now.name);
         m_faults.clear();
+        QTranslator translator;
+        if (now.language != nullptr) {
+            QVERIFY(translator.load(
+                QStringLiteral(GLATE_QM_DIR "/Glate_%1.qm").arg(QString::fromLatin1(now.language))));
+            QCoreApplication::installTranslator(&translator);
+            // Every group of texts is filed under the name its class has while it runs.
+            for (const auto& [context, text] : {
+                     std::pair{"tk::ui::SettingsSheet", "Search settings"},
+                     std::pair{"glate::voices", "Female"},
+                     std::pair{"ktechpit::AppStrip", "See all"},
+                     std::pair{"MainWindow", "Translate offline"},
+                 }) {
+                QVERIFY2(QCoreApplication::translate(context, text) != QString::fromLatin1(text), context);
+            }
+        }
         tk::ui::setTheme(now.theme);
         tk::ui::setTextSize(now.text);
         QSettings().setValue(QStringLiteral("shell/whatsNewSeenVersion"), QStringLiteral(GLATE_VERSION));
@@ -699,7 +748,7 @@ private Q_SLOTS:
             (*found)->click();
             return true;
         };
-        menuItem(QStringLiteral("Welcome tour"))->trigger();
+        menuItem("Welcome tour")->trigger();
         const QPointer<tk::ui::Sheet> tour = openSheet();
         QVERIFY(tour != nullptr);
         for (const char* words : {"Voices...", "Languages...", "Choose keys..."}) {
@@ -714,7 +763,7 @@ private Q_SLOTS:
         QTRY_VERIFY(openSheet() == nullptr);
         QVERIFY(!view->src1->toPlainText().isEmpty());
 
-        menuItem(QStringLiteral("Welcome tour"))->trigger();
+        menuItem("Welcome tour")->trigger();
         QVERIFY(!press(QStringLiteral("Try an example")));
         closeSheets();
         m_window.reset();
@@ -745,7 +794,7 @@ private Q_SLOTS:
              {std::pair{trial, 0}, std::pair{Status(), 1}, std::pair{bought, 0}}) {
             emit manager->licenseStatusUpdated(status);
             QTRY_COMPARE(labels(m_window->findChild<MainView*>()), shown);
-            menuItem(QStringLiteral("Welcome tour"))->trigger();
+            menuItem("Welcome tour")->trigger();
             const auto buttons = openSheet()->findChildren<QPushButton*>();
             const bool offline = std::ranges::any_of(buttons, [](const QPushButton* button) {
                 return button->text() == QStringLiteral("Languages...");
