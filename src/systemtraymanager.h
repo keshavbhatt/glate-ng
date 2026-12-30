@@ -1,6 +1,7 @@
 #ifndef SYSTEMTRAYMANAGER_H
 #define SYSTEMTRAYMANAGER_H
 
+#include <QIcon>
 #include <QKeySequence>
 #include <QObject>
 #include <QSystemTrayIcon>
@@ -17,6 +18,9 @@ class SystemTrayManager : public QObject {
 public:
   explicit SystemTrayManager(QObject *parent = nullptr);
   ~SystemTrayManager() override;
+
+  // The app's icon in every size it is drawn in, for the tray and the window.
+  static QIcon appIcon();
 
   [[nodiscard]] bool isTrayAvailable() const;
   // The keys of Quick Translate, shown beside its item; empty when there are none.

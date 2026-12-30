@@ -86,7 +86,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
 
   this->setWindowTitle(QApplication::applicationName() + " v" +
                        QApplication::applicationVersion());
-  this->setWindowIcon(QIcon(":/icons/app/icon-64.png"));
+  setWindowIcon(SystemTrayManager::appIcon());
 
   // The app's own title bar and window edge, when chosen. Before show(), so the
   // frameless flag is in place before the native window is created.

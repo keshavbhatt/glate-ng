@@ -50,8 +50,8 @@
   <launchable type="desktop-id">com.ktechpit.glate.desktop</launchable>
 
   <branding>
-    <color type="primary" scheme_preference="light">#3A7CC4</color>
-    <color type="primary" scheme_preference="dark">#5197EF</color>
+    <color type="primary" scheme_preference="light">#ffc8a2</color>
+    <color type="primary" scheme_preference="dark">#7a3a26</color>
   </branding>
 
   <screenshots>

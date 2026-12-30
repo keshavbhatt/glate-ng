@@ -164,21 +164,17 @@ install(TARGETS glate
 
 # Linux / macOS only installs (not applicable on Windows)
 if(UNIX)
-    install(FILES icons/app/icon-64.png
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/64x64/apps/
-        RENAME com.ktechpit.glate.png
+    foreach(size 16 24 32 48 64 128 256 512)
+        install(FILES icons/app/icon-${size}.png
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps/
+            RENAME com.ktechpit.glate.png
+        )
+    endforeach()
+    install(FILES icons/app/com.ktechpit.glate.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps/
     )
-    install(FILES icons/app/icon-128.png
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/128x128/apps/
-        RENAME com.ktechpit.glate.png
-    )
-    install(FILES icons/app/icon-256.png
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps/
-        RENAME com.ktechpit.glate.png
-    )
-    install(FILES icons/app/icon-512.png
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps/
-        RENAME com.ktechpit.glate.png
+    install(FILES icons/app/com.ktechpit.glate-symbolic.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps/
     )
     install(FILES glate.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications/

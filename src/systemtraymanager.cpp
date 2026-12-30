@@ -25,7 +25,7 @@ SystemTrayManager::SystemTrayManager(QObject *parent)
 
   if (!QSystemTrayIcon::isSystemTrayAvailable())
     return;
-  m_icon = new QSystemTrayIcon(QIcon(QStringLiteral(":/icons/app/icon-64.png")), this);
+  m_icon = new QSystemTrayIcon(appIcon(), this);
   m_icon->setToolTip(QApplication::applicationName());
   m_icon->setContextMenu(m_menu.get());
   connect(m_icon, &QSystemTrayIcon::activated, this,
@@ -38,6 +38,13 @@ SystemTrayManager::SystemTrayManager(QObject *parent)
 
 SystemTrayManager::~SystemTrayManager() {
   delete m_icon; // before its menu
+}
+
+QIcon SystemTrayManager::appIcon() {
+  QIcon icon;
+  for (const int size : {16, 24, 32, 48, 64, 128, 256})
+    icon.addFile(QStringLiteral(":/icons/app/icon-%1.png").arg(size), QSize(size, size));
+  return icon;
 }
 
 bool SystemTrayManager::isTrayAvailable() const {
