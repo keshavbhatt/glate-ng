@@ -25,12 +25,12 @@ namespace glate::shell {
 // screen: a request URL is long and tells the user nothing more.
 [[nodiscard]] QString urlsToHosts(const QString& text);
 
-// A prefilled report. Long details do not fit in a URL, so the body only says
-// that they are on the clipboard.
+// A prefilled report: what the user wrote, then the system details.
 struct BugReport
 {
     QString title;
     QString description;
+    QString details;
 };
 
 [[nodiscard]] QString reportBody(const BugReport& report);

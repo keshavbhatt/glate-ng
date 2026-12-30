@@ -1,16 +1,14 @@
 #pragma once
 
 #include <QObject>
-#include <QPointer>
 #include <QStringList>
 
 #include <functional>
 
-class QDialog;
 class QWidget;
 
-// Glate's side of the app shell (modules/AppShell): what About shows, the
-// release notes, bug reports and the Help menu. MainWindow owns one.
+// The sheets every app has, filled for Glate: About, credits, What's new, Report a problem,
+// Keyboard shortcuts and More apps. MainWindow owns one.
 class GlateShell : public QObject
 {
     Q_OBJECT
@@ -27,6 +25,7 @@ public:
     [[nodiscard]] QString diagnostics() const;
 
     void showAbout();
+    void showCredits();
     void showWhatsNew();
     void showBugReport(const QString& description = {});
     void showShortcuts();
@@ -36,19 +35,8 @@ public:
     // Opens What's new once after an update (never on a first install).
     void showWhatsNewIfUpdated();
 
-    // The open dialogs, for GLATE_DEBUG_GRAB.
-    [[nodiscard]] QDialog* aboutDialog() const { return m_about; }
-    [[nodiscard]] QDialog* whatsNewDialog() const { return m_whatsNew; }
-    [[nodiscard]] QDialog* bugReportDialog() const { return m_bugReport; }
-    [[nodiscard]] QDialog* shortcutsDialog() const { return m_shortcuts; }
-
 private:
-    void present(QDialog* dialog);
-
     QWidget* m_window;
     std::function<QStringList()> m_appLines;
-    QPointer<QDialog> m_about;
-    QPointer<QDialog> m_whatsNew;
-    QPointer<QDialog> m_bugReport;
-    QPointer<QDialog> m_shortcuts;
+    QString m_reportDraft; // typed and not sent yet, kept until Glate quits
 };

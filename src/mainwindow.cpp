@@ -1582,8 +1582,8 @@ void MainWindow::updateWelcomeCard() {
 //   GLATE_DEBUG_TEXT=<text>            source text, translated once the window is up
 //   GLATE_DEBUG_OFFLINE=0|1            offline mode on or off for this run
 //   GLATE_DEBUG_OPEN=settings|history|linebyline|offline|share|about|account|
-//                    whatsnew|bugreport|shortcuts|helpmenu|error|plans
-//   GLATE_DEBUG_ABOUT_TAB=<n>            with OPEN=about, the tab to show
+//                    whatsnew|bugreport|shortcuts|credits|moreapps|helpmenu|
+//                    error|plans
 //   GLATE_DEBUG_GRAB=<png>[,<seconds>] saves the opened screen (or the main
 //                                      window) after the delay, then quits
 
@@ -1641,10 +1641,6 @@ void MainWindow::debugRun() {
         on_share_clicked();
       else if (open == QStringLiteral("about")) {
         m_shell->showAbout();
-        if (auto *tabs = m_shell->aboutDialog()->findChild<QTabWidget *>(
-                QStringLiteral("aboutTabs")))
-          tabs->setCurrentIndex(
-              qEnvironmentVariableIntValue("GLATE_DEBUG_ABOUT_TAB"));
       }
       else if (open == QStringLiteral("account"))
         openAccount();
@@ -1664,6 +1660,10 @@ void MainWindow::debugRun() {
         m_shell->showBugReport();
       else if (open == QStringLiteral("shortcuts"))
         m_shell->showShortcuts();
+      else if (open == QStringLiteral("credits"))
+        m_shell->showCredits();
+      else if (open == QStringLiteral("moreapps"))
+        m_shell->showMoreApps();
       else if (open == QStringLiteral("helpmenu"))
         on_menu_clicked();
       else if (open == QStringLiteral("error"))
@@ -1681,14 +1681,6 @@ void MainWindow::debugRun() {
         shot = m_offlineDialog;
       else if (open == QStringLiteral("plans"))
         shot = QApplication::activeModalWidget();
-      else if (open == QStringLiteral("about"))
-        shot = m_shell->aboutDialog();
-      else if (open == QStringLiteral("whatsnew"))
-        shot = m_shell->whatsNewDialog();
-      else if (open == QStringLiteral("bugreport"))
-        shot = m_shell->bugReportDialog();
-      else if (open == QStringLiteral("shortcuts"))
-        shot = m_shell->shortcutsDialog();
       if (shot == nullptr)
         shot = this;
       if (open == QStringLiteral("helpmenu")) {

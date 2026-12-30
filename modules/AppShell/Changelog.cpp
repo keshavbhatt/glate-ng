@@ -1,7 +1,8 @@
 #include "Changelog.h"
 
-#include <QStringList>
 #include <QXmlStreamReader>
+
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -9,40 +10,29 @@ namespace glate::shell {
 
 namespace {
 
-bool isKeptElement(QStringView name)
+// Reads a <description> (the reader sits on its start tag) into the release's paragraph and lists.
+void readDescription(QXmlStreamReader& xml, Release& release)
 {
-    static const QStringList kKept{u"p"_s, u"ul"_s, u"ol"_s, u"li"_s, u"em"_s, u"code"_s};
-    return kKept.contains(name);
-}
-
-// Copies a <description> element's markup (the reader sits on its start tag),
-// keeping only the AppStream description elements and escaping text.
-QString readDescription(QXmlStreamReader& xml)
-{
-    QString html;
-    int depth = 1;
-    while (depth > 0 && !xml.atEnd()) {
-        switch (xml.readNext()) {
-        case QXmlStreamReader::StartElement:
-            ++depth;
-            if (isKeptElement(xml.name())) {
-                html += u'<' + xml.name().toString() + u'>';
+    QString heading;
+    while (xml.readNextStartElement()) {
+        if (xml.name() == u"p"_s) {
+            const QString text = xml.readElementText(QXmlStreamReader::IncludeChildElements).simplified();
+            if (release.intro.isEmpty() && release.groups.isEmpty()) {
+                release.intro = text;
+            } else {
+                heading = text;
             }
-            break;
-        case QXmlStreamReader::EndElement:
-            --depth;
-            if (depth > 0 && isKeptElement(xml.name())) {
-                html += u"</"_s + xml.name().toString() + u'>';
+        } else if (xml.name() == u"ul"_s || xml.name() == u"ol"_s) {
+            ReleaseGroup group{.heading = std::exchange(heading, QString()), .items = {}};
+            while (xml.readNextStartElement()) {
+                group.items.append(
+                    xml.readElementText(QXmlStreamReader::IncludeChildElements).simplified());
             }
-            break;
-        case QXmlStreamReader::Characters:
-            html += xml.text().toString().simplified().toHtmlEscaped();
-            break;
-        default:
-            break;
+            release.groups.append(group);
+        } else {
+            xml.skipCurrentElement();
         }
     }
-    return html;
 }
 
 Release readRelease(QXmlStreamReader& xml)
@@ -52,7 +42,7 @@ Release readRelease(QXmlStreamReader& xml)
     release.date = xml.attributes().value(u"date"_s).toString();
     while (xml.readNextStartElement()) {
         if (xml.name() == u"description"_s) {
-            release.description = readDescription(xml);
+            readDescription(xml, release);
         } else {
             xml.skipCurrentElement();
         }

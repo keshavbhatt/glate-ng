@@ -1,18 +1,11 @@
-# App shell: logging, release notes, diagnostics and the About, What's new,
-# bug report and shortcuts windows, plus the welcome card and status pill
-# (DOCS/DECISIONS.md ADR-008). Held to the strict standards (ADR-002).
+# App shell: logging, release notes, diagnostics and mail (DOCS/DECISIONS.md
+# ADR-008). Held to the strict standards (ADR-002).
 
 qt_add_library(app_shell STATIC
-    AboutDialog.cpp
-    AboutDialog.h
-    BugReportDialog.cpp
-    BugReportDialog.h
     Changelog.cpp
     Changelog.h
     Diagnostics.cpp
     Diagnostics.h
-    FlowLayout.cpp
-    FlowLayout.h
     LogSink.cpp
     LogSink.h
     Logging.cpp
@@ -23,14 +16,6 @@ qt_add_library(app_shell STATIC
     ShellIcons.h
     ShellStyle.cpp
     ShellStyle.h
-    ShortcutsDialog.cpp
-    ShortcutsDialog.h
-    StatusPill.cpp
-    StatusPill.h
-    WelcomeCard.cpp
-    WelcomeCard.h
-    WhatsNewDialog.cpp
-    WhatsNewDialog.h
 )
 set_target_properties(app_shell PROPERTIES
     CXX_STANDARD 20

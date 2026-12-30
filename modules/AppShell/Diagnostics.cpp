@@ -68,20 +68,28 @@ QString diagnosticsText(const QStringList& appLines)
 
 QString reportBody(const BugReport& report)
 {
-    const QString described = report.description.trimmed().isEmpty()
-                                  ? QCoreApplication::translate("glate::shell", "(no description given)")
-                                  : report.description.trimmed();
-    return described + u"\n\n"_s +
-           QCoreApplication::translate("glate::shell",
-                                       "The details are on your clipboard: paste them below this line.");
+    const QString said = report.description.trimmed();
+    return said.isEmpty() ? report.details : said + u"\n\n"_s + report.details;
 }
 
 QUrl issueUrl(const QUrl& newIssueUrl, const BugReport& report)
 {
-    QUrl url(newIssueUrl);
+    // Encoded by hand: QUrlQuery leaves "+" as it is, which a form reads as a space.
+    const auto encoded = [](const QString& text) {
+        return QString::fromLatin1(QUrl::toPercentEncoding(text));
+    };
+    // The page refuses a longer address; the details always fit, so the text gives way.
+    constexpr qsizetype kMaxBody = 6000;
+    BugReport fitting = report;
+    QString body = encoded(reportBody(fitting));
+    while (body.size() > kMaxBody && !fitting.description.isEmpty()) {
+        fitting.description.chop(qMax<qsizetype>(1, fitting.description.size() / 10));
+        body = encoded(reportBody(fitting));
+    }
     QUrlQuery query;
-    query.addQueryItem(u"title"_s, report.title.trimmed());
-    query.addQueryItem(u"body"_s, reportBody(report));
+    query.addQueryItem(u"title"_s, encoded(report.title.trimmed()));
+    query.addQueryItem(u"body"_s, body);
+    QUrl url(newIssueUrl);
     url.setQuery(query);
     return url;
 }

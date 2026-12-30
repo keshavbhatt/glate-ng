@@ -23,6 +23,7 @@ constexpr char kMetainfo[] = R"(<?xml version="1.0" encoding="UTF-8"?>
       <description>
         <p>Big &amp; better.</p>
         <ul><li>One <code>thing</code></li><li>Two</li></ul>
+        <p>Fixed</p><ul><li>Three</li></ul>
       </description>
       <url>https://example.org/2.0.0</url>
     </release>
@@ -48,11 +49,15 @@ private Q_SLOTS:
         QCOMPARE(releases.at(1).version, u"1.0"_s);
     }
 
-    void keepsDescriptionMarkupAndEscapesText()
+    void notesAreAnIntroAndLists()
     {
         const Release release = parseReleases(kMetainfo).first();
-        QCOMPARE(release.description,
-                 u"<p>Big &amp; better.</p><ul><li>One<code>thing</code></li><li>Two</li></ul>"_s);
+        QCOMPARE(release.intro, u"Big & better."_s);
+        QCOMPARE(release.groups.size(), 2);
+        QCOMPARE(release.groups.at(0).heading, QString());
+        QCOMPARE(release.groups.at(0).items, QStringList({u"One thing"_s, u"Two"_s}));
+        QCOMPARE(release.groups.at(1).heading, u"Fixed"_s);
+        QCOMPARE(release.groups.at(1).items, QStringList({u"Three"_s}));
     }
 
     void malformedXmlGivesNoReleases()
@@ -67,7 +72,8 @@ private Q_SLOTS:
         const QList<Release> releases = parseReleases(file.readAll());
         QVERIFY(!releases.isEmpty());
         QCOMPARE(releases.first().version, QStringLiteral(GLATE_VERSION));
-        QVERIFY(!releases.first().description.isEmpty());
+        QVERIFY(!releases.first().intro.isEmpty());
+        QVERIFY(!releases.first().groups.isEmpty());
     }
 
     void whatsNewOnlyAfterAnUpdate()
@@ -129,11 +135,20 @@ private Q_SLOTS:
     void issueUrlCarriesTitleAndBody()
     {
         const QUrl url = issueUrl(QUrl(u"https://github.com/o/r/issues/new"_s),
-                                  {.title = u"  It broke "_s, .description = u"Steps"_s});
+                                  {.title = u"  C++ broke "_s, .description = u"Steps"_s, .details = u"App 1"_s});
         const QUrlQuery query(url);
         QCOMPARE(url.host(), u"github.com"_s);
-        QCOMPARE(query.queryItemValue(u"title"_s, QUrl::FullyDecoded), u"It broke"_s);
-        QVERIFY(query.queryItemValue(u"body"_s, QUrl::FullyDecoded).startsWith(u"Steps\n\n"_s));
+        QCOMPARE(query.queryItemValue(u"title"_s, QUrl::FullyDecoded), u"C++ broke"_s);
+        QCOMPARE(query.queryItemValue(u"body"_s, QUrl::FullyDecoded), u"Steps\n\nApp 1"_s);
+        QVERIFY(url.toString(QUrl::FullyEncoded).contains(u"C%2B%2B"_s));
+    }
+
+    void aLongReportKeepsItsDetails()
+    {
+        const QUrl url = issueUrl(QUrl(u"https://github.com/o/r/issues/new"_s),
+                                  {.title = u"T"_s, .description = QString(9000, u'\u0416'), .details = u"App 1"_s});
+        QVERIFY(url.toString(QUrl::FullyEncoded).size() < 7000);
+        QVERIFY(QUrlQuery(url).queryItemValue(u"body"_s, QUrl::FullyDecoded).endsWith(u"App 1"_s));
     }
 
     void logSinkKeepsLinesAndWritesTheFile()
