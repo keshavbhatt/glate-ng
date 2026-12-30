@@ -41,6 +41,7 @@
 #include <QTextEdit>
 
 #include <AppCatalog.h>
+#include <algorithm>
 #include <memory>
 #include <tk/ui/testing.h>
 #include <tk/ui/ui.h>
@@ -478,6 +479,47 @@ private Q_SLOTS:
         QCOMPARE(QApplication::focusWidget(), action("fr"));
         QTest::keyClick(action("fr"), Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget(), action("de"));
+    }
+
+    // Offline without Pro, from Settings: the question opens over it, and Cancel or the free way
+    // leave the switch as it was.
+    void theProQuestionLeavesTheChoiceAsItWas()
+    {
+        m_window = std::make_unique<MainWindow>();
+        m_window->resize(1024, 640);
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        closeSheets();
+        LicenseService::instance()->setHasPaidAccess(false);
+        auto* settings = m_window->findChild<Settings*>();
+        settings->setOfflineModeChecked(false);
+        for (const bool freeWay : {false, true}) {
+            settings->open(m_window.get());
+            auto* offline = settings->sheet()->findChild<tk::ui::Switch*>();
+            if (!offline->isEnabled()) {
+                QSKIP("this build has no offline translation");
+            }
+            offline->click();
+            auto* question = qobject_cast<ProQuestion*>(openSheet());
+            QVERIFY(question != nullptr);
+            QVERIFY(!offline->isChecked());
+            if (freeWay) {
+                const auto buttons = question->findChildren<QPushButton*>();
+                const auto way = std::ranges::find_if(buttons, [](const QPushButton* button) {
+                    return button->text() == ProQuestion::freeWay(LicenseService::Feature::Offline);
+                });
+                QVERIFY(way != buttons.end());
+                (*way)->click();
+            } else {
+                question->cancelButton()->click();
+            }
+            QTRY_COMPARE(openSheet(), settings->sheet());
+            QVERIFY(!offline->isChecked());
+            QVERIFY(!QSettings().value(QLatin1String(Settings::kKeyOfflineMode)).toBool());
+            closeSheets();
+            QTRY_VERIFY(settings->sheet() == nullptr);
+        }
+        m_window.reset();
     }
 
     // A removed translation comes back in its place.
