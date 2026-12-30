@@ -13,13 +13,12 @@ PRO_LABEL = ("<b>Changed 2026-12-31, at your word:</b> the Pro label shows only 
 # file, the approved mock from before, title, what is on it, notes
 PAGES = [
     ("main", "main-welcome.html", "Main window", "A translation, first start, empty, translating, reading, too long", [
-        "The layout is the one you know: two texts, the arrow between them, the languages under each. Each text is a card.",
+        "<b>Changed 2026-12-31, at your word:</b> drawn for the new look, not after 4.6.1. The languages are on top, where you choose first. Each text is a card with its own tools at the foot, and Translate is a button with its name on it. Nothing lies over a text or a scroll bar.",
+        ASK + "the Layout switch above also shows the other version, with the arrow on the line and the languages under the texts.",
         "Line by line and History have words beside their icons. Help, Settings, Account and About move into one main menu, as in Omnidict.",
-        "New: while a text is translated the last one stays, paler, and the arrow shows a ring. Copy says it copied.",
+        "New: while a text is translated the last one stays, paler, and Translate shows a ring. Copy says it copied.",
         ASK + "a text over 5,000 characters is cut off silently today. Here a line says how much was left out, with a button that puts the rest in next.",
-        "<b>Changed 2026-12-31, at your word:</b> less empty space. The two texts stand side by side with the arrow on the line between them, and the languages share one bar under both with Swap in the middle, as in 4.6.1. The bars and margins are lower.",
-        ASK + "the Middle switch above shows two ways to keep the arrow off the scroll bar: the left text's scroll bar moves to the left, as you suggested, or the arrow gets a narrow column. See A long text.",
-        ASK + "the icon and the name Glate leave the bar, since the title bar above says both. History and Line by line move to the left, where they were in 4.6.1.",
+        ASK + "the icon and the name Glate leave the bar, since the title bar above says both. History and Line by line move to the left.",
         PRO_LABEL]),
     ("offline", "main-offline.html", "Online and offline", "The mark at the top, the switch on 429, a missing language, finding the language", [
         "<b>Added 2026-12-30, at your word:</b> an Online mark in the same place as the Offline one, so the top always says where translations are made.",
@@ -59,6 +58,7 @@ PAGES = [
     ("tour", "", "Welcome tour", "What Glate can do, on one sheet", [
         "Until 4.6.1 the tour is nine slides that turn by themselves, with pictures of the old window. Here it is one sheet with five things Glate does.",
         ASK + "one sheet instead of slides. Each line has a button that goes to the place itself, and there are no pictures that grow old.",
+        "<b>Changed 2026-12-31:</b> the first line says press Translate instead of press the arrow.",
         PRO_LABEL,
         "Your name, Donate and the other apps stay in About, as in every Ktechpit app."]),
     ("about", "about.html", "About, What's new, Report a problem, Shortcuts", "The sheets every Ktechpit app shares", [
@@ -66,10 +66,10 @@ PAGES = [
         "The notes in What's new are an example, not the final text for 4.7.0.",
         "<b>Changed 2026-12-31, after the audit:</b> Send by email reads Email it in Report a problem, so its buttons fit a small window with large text."]),
 ]
-APPROVED: dict[str, str] = {p[0]: "2026-12-30" for p in PAGES if p[0] not in ("main", "share", "menus", "about")} | {"tour": "2026-12-31"}  # only with the owner's word: "yes approved", "approved"
+APPROVED: dict[str, str] = {p[0]: "2026-12-30" for p in PAGES if p[0] not in ("main", "share", "menus", "about", "tour")}  # only with the owner's word: "yes approved", "approved"
 
 # the sections that wait on a page approved before; a page not named here waits whole
-CHANGED = {"share": ["Export as audio: at work, done, failed"], "menus": ["Main menu"], "about": ["Report a problem"]}
+CHANGED = {"share": ["Export as audio: at work, done, failed"], "menus": ["Main menu"], "about": ["Report a problem"], "tour": ["The tour"]}
 
 
 def page(file: str, before: str, title: str, notes: list[str]) -> None:

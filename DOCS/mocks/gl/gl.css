@@ -8,11 +8,10 @@
 .ds .gl-pill .k-ic:first-child { color: var(--success); } .ds .gl-pill.on .k-ic:first-child { color: var(--accent); } .ds .gl-pill.bad .k-ic:first-child { color: var(--danger); }
 
 /* the two panes, each with its own bar; Translate stands between them */
-/* the arrow has a column of its own: over a card it would cover the scroll bar */
-.ds .gl-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(44px * var(--k)) minmax(0, 1fr); padding: 0 var(--gap-related) var(--gap-related); }
+.ds .gl-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--gap-related) minmax(0, 1fr); padding: 0 var(--gap-related) var(--gap-related); }
 /* the bar is part of the window, so the cards stand clear of it on every side; its first icon is in
    line with the texts and its last with the icons under them */
-.ds .k-toolbar.gl-bar { padding: var(--gap-related) calc(16px * var(--k)) var(--gap-related) calc(14px * var(--k)); min-height: 0; background: var(--bg); }
+.ds .k-toolbar.gl-bar { padding: var(--gap-related) calc(14px * var(--k)) var(--gap-related) calc(14px * var(--k)); min-height: 0; background: var(--bg); }
 .ds .gl-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-card); overflow: hidden; }
 .ds .gl-text { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; padding: var(--pad-panel); font-size: calc(var(--base) * 1.2); line-height: 1.55; white-space: pre-line; }
 .ds .gl-text.ph { color: var(--muted); }
@@ -27,9 +26,17 @@
 .ds .gl-langs .count { color: var(--muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 var(--gap-small); }
 /* a thin seam with the arrow on it, and the left text's scroll bar at its outer side; the bar has its
    room kept, so the text stays where it is when the bar appears */
-.ds .gl-body.line { grid-template-columns: minmax(0, 1fr) var(--gap-related) minmax(0, 1fr); }
 .ds .gl-body.line .gl-pane:first-child .gl-text { direction: rtl; scrollbar-gutter: stable; padding-right: calc(24px * var(--k)); padding-left: calc(var(--pad-panel) - 10px); } .ds .gl-body.line .gl-pane:first-child .in { direction: ltr; }
 .ds .gl-body.line .gl-pane:last-child :is(.gl-text, .gl-cap) { padding-left: calc(24px * var(--k)); }
+/* the languages on top, over the seam; each text a card with its own tools at the foot */
+.ds .gl-body.cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap-related); }
+.ds .gl-pair { display: flex; align-items: center; gap: var(--gap-related); min-width: 0; }
+.ds .gl-pair .k-input { width: calc(190px * var(--k)); min-width: 0; } .ds .gl-pair.tight .k-input { width: calc(170px * var(--k)); }
+.ds .gl-foot { flex: none; display: flex; align-items: center; gap: var(--gap-small); padding: var(--gap-related) var(--gap-items); }
+.ds .gl-foot:empty { height: calc(var(--h-control, 32px) + 2 * var(--gap-related)); }
+.ds .gl-foot .count { color: var(--muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 var(--gap-items) 0 var(--gap-small); }
+/* waiting for text the arrow is solid, so the seam does not show through */
+.ds .k-btn.gl-go.is-disabled { opacity: 1; background: color-mix(in srgb, var(--text) 14%, var(--bg)); color: var(--muted); }
 /* a message stands above the languages, never over them */
 .ds .gl-toast { pointer-events: auto; margin-bottom: calc(44px * var(--k)); }
 .ds .gl-gutter { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
@@ -86,3 +93,5 @@
 .ds .gl-flow > .k-sheet .k-empty { flex: 1 1 auto; }
 .ds .k-table td.r > span { display: inline-flex; justify-content: flex-end; }
 .ds .k-input.area.gl-tall .v { white-space: pre-line; }
+/* in a small window the mark is its icon alone, as History is */
+.ds .gl-pair.tight ~ .end .gl-pill { min-width: 0; width: calc(40px * var(--k)); padding: 0; justify-content: center; }
