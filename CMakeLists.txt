@@ -21,9 +21,10 @@ include(Warnings)
 # Qt. Linux dev builds use 6.11 from the kde-qt6-core24-sdk snap, the Qt the
 # snap ships (ADR-001); Windows CI installs 6.10.
 # ---------------------------------------------------------------------------
+set(QT_NO_PRIVATE_MODULE_WARNING ON) # ktechpit-style uses GuiPrivate
 set(GLATE_QT_MIN_VERSION "6.10" CACHE STRING "Minimum required Qt6 version")
 find_package(Qt6 ${GLATE_QT_MIN_VERSION} REQUIRED COMPONENTS
-    Core Gui Widgets Network Multimedia Svg LinguistTools)
+    Core Gui GuiPrivate Widgets Network Multimedia Svg LinguistTools)
 
 # The global shortcut's X11 key grab and desktop portal (modules/GlobalShortcut).
 # Found here, as imported targets, so the SDK include workaround below covers them too.
@@ -58,6 +59,10 @@ add_subdirectory(modules/GlobalShortcut)
 
 # "More apps from Ktechpit" cards in About: a subtree of ktechpit-apps (ADR-010)
 add_subdirectory(modules/KtechpitApps)
+
+# The studio's design system: a subtree of ktechpit-style, never edited here (ADR-015)
+set(KSTYLE_QT_MIN_VERSION "${GLATE_QT_MIN_VERSION}" CACHE STRING "Minimum required Qt6 version")
+add_subdirectory(libs/ktechpit-style EXCLUDE_FROM_ALL)
 
 add_subdirectory(src)
 

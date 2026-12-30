@@ -269,3 +269,15 @@ language box names what was found. Neither the text nor the language found goes 
 
 **Consequences.** CLD2 is no longer developed, so the pinned commit stays. The snap, Flatpak and
 AUR builds need its source, and `THIRD_PARTY.md` its row, with the code.
+
+## ADR-015: Glate is drawn with the studio's design system (2026-12-30)
+
+**Context.** Glate had three sources of its look: `modules/AppChrome` (theme and style sheet),
+`modules/AppShell`'s own dialogs, and style sheets set in `src/`. Every other Ktechpit app shares
+one module.
+
+**Decision.** `ktechpit-style` (MIT, the owner's) is a git subtree in `libs/ktechpit-style`, never
+edited here. Mood Refined, brand `#1C71D8` (`#62A0EA` on dark). Questions, forms and messages open
+as sheets inside the window. The screens follow the mocks in `DOCS/mocks`, approved 2026-12-30.
+
+**Consequences.** The build needs Qt's private GUI headers and `libxkbcommon-dev`.

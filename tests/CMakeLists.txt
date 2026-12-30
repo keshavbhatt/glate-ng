@@ -32,6 +32,7 @@ endfunction()
 
 # modules/OfflineTranslation
 glate_add_test(tst_languages tst_languages.cpp offline_translation)
+glate_add_test(tst_language_detector tst_language_detector.cpp offline_translation)
 glate_add_test(tst_model_catalog tst_model_catalog.cpp offline_translation)
 glate_add_test(tst_model_store tst_model_store.cpp offline_translation)
 glate_add_test(tst_engine_config tst_engine_config.cpp offline_translation)

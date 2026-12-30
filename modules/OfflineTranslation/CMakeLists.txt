@@ -7,6 +7,8 @@ qt_add_library(offline_translation STATIC
     EngineConfig.cpp
     EngineConfig.h
     EngineInterface.h
+    LanguageDetector.cpp
+    LanguageDetector.h
     Languages.cpp
     Languages.h
     ModelCatalog.cpp
@@ -29,7 +31,8 @@ set_target_properties(offline_translation PROPERTIES
 glate_set_warnings(offline_translation)
 
 target_include_directories(offline_translation PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(offline_translation PUBLIC Qt6::Core Qt6::Network)
+include(FetchCld2)
+target_link_libraries(offline_translation PUBLIC Qt6::Core Qt6::Network PRIVATE glate::cld2)
 
 # Qt hygiene, as in omnidict: explicit string conversions, no keyword macros.
 target_compile_definitions(offline_translation PRIVATE
