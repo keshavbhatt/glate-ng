@@ -1,408 +1,190 @@
 // SPDX-FileCopyrightText: 2026 Keshav Bhatt (Ktechpit)
 // SPDX-License-Identifier: LicenseRef-Ktechpit-Licensing-Module
 
-#include "ShellIcons.h"
 #include "accountdialog.h"
+
+#include "licenseservice.h"
 #include "planscomparisiondialog.h"
-#include "ui_accountdialog.h"
+
+#include <tk/ui/ui.h>
 
 #include <QApplication>
 #include <QClipboard>
-#include <QCloseEvent>
+#include <QDateTime>
 #include <QDesktopServices>
-#include <QMessageBox>
-#include <QShortcut>
-#include <QTimer>
+#include <QIcon>
+#include <QLabel>
+#include <QLineEdit>
+#include <QLocale>
+#include <QPushButton>
 #include <QUrl>
+#include <QVBoxLayout>
 
-AccountDialog::AccountDialog(QWidget *parent)
-    : QDialog(parent), ui(new Ui::AccountDialog) {
-  ui->setupUi(this);
-  glate::shell::icons::bind(ui->copyAccId, QStringLiteral("copy"));
-  glate::shell::icons::bind(ui->restoreBtn, QStringLiteral("refresh"));
-  glate::shell::icons::bind(ui->purchaseBtn, QStringLiteral("star"));
-  glate::shell::icons::bind(ui->portalBtn, QStringLiteral("link"));
-  glate::shell::icons::bind(ui->planCompareButton, QStringLiteral("help"));
-  glate::shell::icons::bind(ui->closeBtn, QStringLiteral("close"));
-  {
-    auto *_esc = new QShortcut(Qt::Key_Escape, this);
-    connect(_esc, &QShortcut::activated, this, [this] { close(); });
-  }
-  setWindowTitle(QApplication::applicationName() +
-                 QStringLiteral(" | Account"));
-  setWindowModality(Qt::WindowModal);
+#include <algorithm>
 
-  connect(ui->copyAccId, &QPushButton::clicked, this,
-          [this]() { QApplication::clipboard()->setText(ui->accId->text()); });
-  connect(ui->restoreBtn, &QPushButton::clicked, this,
-          &AccountDialog::onRefreshClicked);
-  connect(ui->purchaseBtn, &QPushButton::clicked, this,
-          &AccountDialog::onPurchaseClicked);
-  connect(ui->portalBtn, &QPushButton::clicked, this,
-          &AccountDialog::onPortalClicked);
-  connect(ui->closeBtn, &QPushButton::clicked, this, &QDialog::close);
+using namespace tk::ui;
 
-#ifdef QT_DEBUG
-  // Style the debug frame so it stands out visually.
-  ui->debugFrame->setStyleSheet(QStringLiteral(
-      "QFrame#debugFrame { border: 1px dashed #888; border-radius: 4px; }"));
+AccountSheet::AccountSheet(AccountLicenseManager* manager, const Status& status, QWidget* parent)
+    : Sheet(tr("Account"), parent)
+    , m_manager(manager)
+{
+    setObjectName(QStringLiteral("accountSheet"));
+    setWidthPx(520);
 
-  connect(ui->debugApplyBtn, &QPushButton::clicked, this, [this]() {
-    if (!m_accountManager)
-      return;
-    using S = AccountLicenseManager::DebugLicenseState;
-    static const S kStates[] = {
-        S::None,         S::Pro, S::EvaluationActive, S::EvaluationExpired,
-        S::NetworkError,
+    // What this copy has.
+    auto* top = new QHBoxLayout;
+    top->setSpacing(gap::items());
+    auto* picture = new QLabel(this);
+    picture->setPixmap(QIcon(QStringLiteral(":/icons/app/icon-128.png")).pixmap(scaled(36), scaled(36)));
+    top->addWidget(picture, 0, Qt::AlignTop);
+    auto* words = new QVBoxLayout;
+    words->setSpacing(0);
+    m_plan = label(QString(), Role::BodyStrong, Tone::Text, this);
+    m_about = new Paragraph;
+    m_days = new ProgressLine;
+    setRole(m_about, Role::Small);
+    setTone(m_about, Tone::Muted);
+    words->addWidget(m_plan);
+    words->addWidget(m_about);
+    words->addWidget(m_days);
+    top->addLayout(words, 1);
+    body()->addLayout(top);
+
+    // The ID.
+    auto* id = new QWidget(this);
+    auto* column = new QVBoxLayout(id);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(gap::small());
+    QLabel* name = label(tr("Account ID"), Role::Small, Tone::Muted, id);
+    column->addWidget(name);
+    auto* line = new QHBoxLayout;
+    line->setSpacing(gap::related());
+    auto* serial = new QLineEdit(m_manager->serial(), id);
+    serial->setReadOnly(true);
+    serial->setAccessibleName(tr("Account ID"));
+    setRole(serial, Role::Mono);
+    serial->setCursorPosition(0);
+    name->setBuddy(serial);
+    QPushButton* copy = button(tr("Copy"), Kind::Default, Size::Default, QStringLiteral("copy"));
+    copy->setToolTip(tr("Copy the Account ID"));
+    connect(copy, &QPushButton::clicked, this, [this] {
+        QApplication::clipboard()->setText(m_manager->serial());
+        showToast(window(), tr("Account ID copied"));
+    });
+    line->addWidget(serial, 1);
+    line->addWidget(copy);
+    column->addLayout(line);
+    m_check = new Paragraph;
+    setRole(m_check, Role::Small);
+    setTone(m_check, Tone::Muted);
+    column->addWidget(m_check);
+    body()->addWidget(id);
+
+    const FootButtons foot = setFoot(tr("Choose a plan"));
+    setButtonIcon(foot.primary, QStringLiteral("external-link"));
+    foot.cancel->setText(tr("Close"));
+    connect(foot.primary, &QPushButton::clicked, this, [this] { openCheckout(m_manager); });
+    QPushButton* purchases = button(tr("Manage purchases"), Kind::Link);
+    purchases->setToolTip(tr("Opens your purchases on ktechpit.com"));
+    connect(purchases, &QPushButton::clicked, this,
+            [this] { QDesktopServices::openUrl(QUrl(m_manager->config().selfServicePortalUrl)); });
+    addFootLead(purchases);
+
+    const auto follow = [this](const QString& href) {
+        if (href == QLatin1String("plans"))
+            (new PlansSheet(m_manager))->openOver(this);
+        else
+            m_manager->checkPurchase(m_manager->serial(), /*force=*/true);
     };
-    const int idx = ui->debugStateCombo->currentIndex();
-    const S state = (idx >= 0 && idx < 5) ? kStates[idx] : S::None;
-    m_accountManager->setDebugLicenseState(state);
-    // force = true so the scheduler is bypassed and the simulated status
-    // fires immediately through the full signal chain.
-    m_accountManager->checkPurchase(m_accountManager->serial(), /*force=*/true);
-  });
-#else
-  ui->debugFrame->hide();
-#endif
+    connect(m_about, &QLabel::linkActivated, this, follow);
+    connect(m_check, &QLabel::linkActivated, this, follow);
+    connect(m_manager, &AccountLicenseManager::licenseCheckInProgressChanged, this,
+            &AccountSheet::setChecking);
+    connect(m_manager, &AccountLicenseManager::licenseStatusUpdated, this, &AccountSheet::show);
+    show(status);
 }
 
-AccountDialog::~AccountDialog() { delete ui; }
-
-// ── Public interface
-// ──────────────────────────────────────────────────────────
-
-void AccountDialog::setAccountManager(AccountLicenseManager *accountManager) {
-  m_accountManager = accountManager;
-  if (!m_accountManager)
-    return;
-
-  connect(m_accountManager,
-          &AccountLicenseManager::licenseCheckInProgressChanged, this,
-          &AccountDialog::onLicenseCheckProgressChanged);
-  connect(m_accountManager, &AccountLicenseManager::licenseStatusUpdated, this,
-          &AccountDialog::onLicenseStatusUpdated);
-}
-
-void AccountDialog::setSerial(const QString &serial) const {
-  ui->accId->setText(serial);
-}
-
-void AccountDialog::setAccountType(bool isPro) const {
-  ui->accType->setText(isPro ? QStringLiteral("Pro")
-                             : QStringLiteral("Evaluation"));
-  ui->restoreBtn->setEnabled(true);
-  ui->accountHintLabel->setVisible(!isPro);
-  ui->planSummaryLabel->setText(
-      isPro ? QStringLiteral("Plan status: Pro license active")
-            : QStringLiteral("Plan status: Evaluation / Free"));
-  refreshPurchaseButtonState();
-}
-
-void AccountDialog::setCheckingState(bool checking) const {
-  if (checking) {
-    ui->planSummaryLabel->setText(QStringLiteral("Verifying licence…"));
-
-    const bool dark =
-        QApplication::palette().window().color().lightness() < 128;
-    const QString checkingColor =
-        dark ? QStringLiteral("#9aa2ab") : QStringLiteral("#555e6a");
-    const QString checkingBg = dark ? QStringLiteral("rgba(118,121,124,0.10)")
-                                    : QStringLiteral("rgba(85,94,106,0.10)");
-    ui->planSummaryLabel->setStyleSheet(QStringLiteral("QLabel {"
-                                                       "  border-radius: 4px;"
-                                                       "  padding: 4px 10px;"
-                                                       "  font-weight: 600;"
-                                                       "  border: 1px solid %1;"
-                                                       "  color: %1;"
-                                                       "  background: %2;"
-                                                       "}")
-                                            .arg(checkingColor, checkingBg));
-    ui->restoreBtn->setEnabled(false);
-    ui->purchaseBtn->setEnabled(false);
-    ui->portalBtn->setEnabled(false);
-    return;
-  }
-  ui->restoreBtn->setEnabled(true);
-  ui->portalBtn->setEnabled(true);
-  refreshPurchaseButtonState();
-}
-
-// ── Slots
-// ────────────────────────────────────────l─────────────────────────────
-
-void AccountDialog::onLicenseStatusUpdated(
-    const AccountLicenseManager::LicenseStatus &status) {
-  m_isEvaluationActive = status.evaluationActive && !status.active;
-  m_evaluationDaysRemaining = status.evaluationDaysRemaining;
-  m_isPaidPlan = status.active;
-
-  const QString licenseType = status.licenseType.trimmed().toLower();
-  m_canUpgradePaidPlan =
-      m_isPaidPlan && (licenseType != QStringLiteral("lifetime"));
-
-  const bool paidPlan = status.active;
-  const bool evaluation = status.evaluationActive && !paidPlan;
-
-  ui->accType->setText(paidPlan     ? QStringLiteral("Pro")
-                       : evaluation ? QStringLiteral("Evaluation")
-                                    : QStringLiteral("Free"));
-  ui->restoreBtn->setEnabled(true);
-  ui->accountHintLabel->setVisible(!paidPlan);
-
-  refreshPurchaseButtonState();
-  refreshPlanVisuals(paidPlan, evaluation);
-
-  QStringList details;
-  if (status.fromNetworkError)
-    details << QStringLiteral("Using cached status (network unavailable)");
-
-  // Avoid repeating the exact same state already shown in planSummaryLabel.
-  if (!status.message.trimmed().isEmpty() && !evaluation && !paidPlan) {
-    const QString message = status.message.trimmed();
-    if (!message.compare(QStringLiteral("Evaluation period ended"),
-                         Qt::CaseInsensitive)) {
-      // Already implied by "Free tier" summary.
+void AccountSheet::show(const Status& status)
+{
+    m_status = status;
+    const bool lifetime = status.licenseType.trimmed().compare(QLatin1String("lifetime"), Qt::CaseInsensitive) == 0;
+    const QLocale locale;
+    const auto day = [&locale](qint64 seconds) {
+        const QDate date = QDateTime::fromSecsSinceEpoch(seconds).date();
+        return locale.toString(date, date.year() == QDate::currentDate().year()
+                                         ? QStringLiteral("d MMMM")
+                                         : QStringLiteral("d MMMM yyyy"));
+    };
+    const bool trial = status.evaluationActive && !status.active;
+    const int left = std::max(0, status.evaluationDaysRemaining);
+    QString plan;
+    QString about;
+    if (status.active) {
+        const bool ends = !lifetime && status.expiryTimestamp > 0;
+        plan = lifetime ? tr("Pro, Forever") : ends ? tr("Pro until %1").arg(day(status.expiryTimestamp)) : tr("Pro");
+        about = lifetime ? tr("Thank you. Every Pro feature is yours, in every update.")
+                         : tr("Thank you. Every Pro feature is yours.");
+    } else if (trial) {
+        plan = left == 1 ? tr("Pro trial: 1 day left") : tr("Pro trial: %1 days left").arg(left);
+        about = tr("Everything in Pro is yours to use until %1. After that Glate stays free for online "
+                   "translation.")
+                    .arg(day(status.evaluationEndTimestamp));
     } else {
-      details << message;
+        plan = tr("Free");
+        about = tr("Online translation, history and %1 readings aloud a day.")
+                    .arg(LicenseService::kFreeTierDailyTtsLimit);
     }
-  }
+    m_plan->setText(plan);
+    m_about->setRichParagraph(about.toHtmlEscaped() + QLatin1Char(' ') +
+                              inlineLink(QStringLiteral("plans"), tr("See what Pro adds")) + QLatin1Char('.'));
 
-  if (status.hasExpiryDate && !status.expiryDate.trimmed().isEmpty())
-    details << QStringLiteral("Expires: ") + status.expiryDate;
-  if (status.hasDaysRemaining)
-    details << QStringLiteral("Days left: ") +
-                   QString::number(status.daysRemaining);
+    const int days = std::max(1, int(m_manager->config().evaluationDurationSecs / 86400));
+    m_days->setVisible(trial);
+    m_days->setFraction(std::min(1.0, double(left) / days));
+    m_days->setToolTip(tr("%1 of %2 days left").arg(left).arg(days));
 
-  refreshHintLabel();
-
-  if (status.active)
-    emit licenseActivated(true);
-
-  // Defer resize: word-wrapped QLabel heights are only finalised after the
-  // current layout pass completes, so adjustSize() must run next tick.
-  QTimer::singleShot(0, this, [this]() { adjustSize(); });
+    // Nothing to buy for who has it for good.
+    const bool canBuy = !status.active || !lifetime;
+    primaryButton()->setVisible(canBuy);
+    setChecking(false);
 }
 
-void AccountDialog::onLicenseCheckProgressChanged(bool inProgress) const {
-  setCheckingState(inProgress);
+QString AccountSheet::lastCheck() const
+{
+    const qint64 then = m_manager->storeValue(QStringLiteral("license/last_check_utc"), 0).toLongLong();
+    if (then <= 0)
+        return tr("Not checked with Ktechpit yet.");
+    const qint64 minutes = (QDateTime::currentSecsSinceEpoch() - then) / 60;
+    if (minutes < 1)
+        return tr("Checked with Ktechpit just now.");
+    if (minutes < 60)
+        return minutes == 1 ? tr("Checked with Ktechpit a minute ago.")
+                            : tr("Checked with Ktechpit %1 minutes ago.").arg(minutes);
+    if (minutes < 24 * 60)
+        return minutes < 120 ? tr("Checked with Ktechpit an hour ago.")
+                             : tr("Checked with Ktechpit %1 hours ago.").arg(minutes / 60);
+    return tr("Checked with Ktechpit on %1.")
+        .arg(QLocale().toString(QDateTime::fromSecsSinceEpoch(then).date(), QLocale::LongFormat));
 }
 
-void AccountDialog::highlightPurchaseButton() {
-  // Cancel any in-progress flash before starting a new one.
-  if (m_flashTimer) {
-    m_flashTimer->stop();
-    m_flashTimer->deleteLater();
-    m_flashTimer = nullptr;
-  }
-  ui->purchaseBtn->setStyleSheet(QString());
-
-  // Only flash when the button is actually actionable.
-  if (!ui->purchaseBtn->isEnabled())
-    return;
-
-  static constexpr int kIntervalMs = 400; // ms per half-cycle
-  static constexpr int kTotalCycles = 5;  // 5 × 400 ms = 2 s
-
-  const QString kOnStyle = QStringLiteral("QPushButton {"
-                                          "  border: 1px solid #e05050;"
-                                          "  border-radius: 4px;"
-                                          "  color: #e05050;"
-                                          "}");
-
-  m_flashCount = 0;
-  m_flashTimer = new QTimer(this);
-  m_flashTimer->setInterval(kIntervalMs);
-
-  connect(m_flashTimer, &QTimer::timeout, this, [this, kOnStyle]() {
-    // odd count → off, even → on
-    ui->purchaseBtn->setStyleSheet((m_flashCount % 2 == 0) ? kOnStyle
-                                                           : QString());
-
-    if (++m_flashCount >= kTotalCycles * 2) {
-      m_flashTimer->stop();
-      m_flashTimer->deleteLater();
-      m_flashTimer = nullptr;
-      ui->purchaseBtn->setStyleSheet(QString());
+void AccountSheet::setChecking(bool checking)
+{
+    QString text = tr("The checkout asks for it, and it is how a purchase finds this copy of Glate.") + QLatin1Char(' ');
+    if (checking) {
+        text += tr("Checking with Ktechpit...");
+    } else {
+        text += lastCheck() + QLatin1Char(' ');
+        if (m_status.fromNetworkError && m_status.active)
+            text += tr("Pro keeps working.") + QLatin1Char(' ');
+        if (!m_status.active)
+            text += tr("Bought already?") + QLatin1Char(' ');
     }
-  });
+    QString html = text.toHtmlEscaped();
+    if (!checking)
+        html += inlineLink(QStringLiteral("check"), tr("Check again")) + QLatin1Char('.');
+    m_check->setRichParagraph(html);
 
-  // Start with the button lit so the flash is immediately visible.
-  ui->purchaseBtn->setStyleSheet(kOnStyle);
-  m_flashTimer->start();
-}
-
-// ── Private helpers
-// ───────────────────────────────────────────────────────────
-
-void AccountDialog::refreshPurchaseButtonState() const {
-  if (m_isPaidPlan && m_canUpgradePaidPlan) {
-    ui->purchaseBtn->setText(QStringLiteral("Upgrade to New Plan"));
-    ui->purchaseBtn->setEnabled(true);
-    return;
-  }
-  ui->purchaseBtn->setText(QStringLiteral("Purchase Pro Licence"));
-  ui->purchaseBtn->setEnabled(!m_isPaidPlan);
-}
-
-void AccountDialog::refreshHintLabel() const {
-  if (m_isEvaluationActive) {
-    ui->accountHintLabel->setText(QStringLiteral(
-        "Evaluation includes all Pro features. "
-        "Purchase a Pro licence to continue after the trial ends."));
-    return;
-  }
-  ui->accountHintLabel->setText(
-      QStringLiteral("Upgrade to Pro for access to all premium features "
-                     "and priority support."));
-}
-
-void AccountDialog::refreshPlanVisuals(bool paidPlan, bool evaluation) const {
-  ui->labelEvaluationRemaining->setVisible(!paidPlan);
-  ui->evaluationRemainingLabel->setVisible(!paidPlan);
-
-  // Detect active theme via the app-level palette — this is always current
-  // even during the initial synchronous status update in the constructor,
-  // before the per-widget PaletteChange event has been dispatched.
-  const bool dark = QApplication::palette().window().color().lightness() < 128;
-
-  // Colour tokens — each tuple: { borderAndText, background, accTypeText }
-  struct BadgeColors {
-    QString borderText;
-    QString background;
-    QString accType;
-  };
-
-  const BadgeColors proColors =
-      dark ? BadgeColors{QStringLiteral("#4fc37a"),
-                         QStringLiteral("rgba(79,195,122,0.12)"),
-                         QStringLiteral("#4fc37a")}
-           : BadgeColors{QStringLiteral("#1a7a40"),
-                         QStringLiteral("rgba(26,122,64,0.12)"),
-                         QStringLiteral("#1a7a40")};
-
-  const BadgeColors evalColors =
-      dark ? BadgeColors{QStringLiteral("#ffcc66"),
-                         QStringLiteral("rgba(255,204,102,0.10)"),
-                         QStringLiteral("#ffcc66")}
-           : BadgeColors{QStringLiteral("#8a6000"),
-                         QStringLiteral("rgba(138,96,0,0.12)"),
-                         QStringLiteral("#8a6000")};
-
-  const BadgeColors freeColors =
-      dark ? BadgeColors{QStringLiteral("#e05050"),
-                         QStringLiteral("rgba(224,80,80,0.10)"),
-                         QStringLiteral("#c0c0c0")}
-           : BadgeColors{QStringLiteral("#b52a2a"),
-                         QStringLiteral("rgba(181,42,42,0.10)"),
-                         QStringLiteral("#666666")};
-
-  // Shared badge geometry template.
-  static const char kBadgeBase[] = "QLabel {"
-                                   "  border-radius: 4px;"
-                                   "  padding: 4px 10px;"
-                                   "  font-weight: 600;"
-                                   "  border: 1px solid %1;"
-                                   "  color: %1;"
-                                   "  background: %2;"
-                                   "}";
-
-  auto applyBadge = [&](const BadgeColors &c) {
-    ui->planSummaryLabel->setStyleSheet(
-        QString::fromLatin1(kBadgeBase).arg(c.borderText, c.background));
-    ui->accType->setStyleSheet(
-        QStringLiteral("color: %1; font-weight: 600;").arg(c.accType));
-  };
-
-  if (paidPlan) {
-    ui->planSummaryLabel->setText(
-        QStringLiteral("✔  Plan status: Pro license active"));
-    applyBadge(proColors);
-    ui->evaluationRemainingLabel->setText(QStringLiteral("Not applicable"));
-    return;
-  }
-
-  if (evaluation) {
-    ui->planSummaryLabel->setText(
-        QStringLiteral("Plan status: Evaluation active"));
-    applyBadge(evalColors);
-    ui->evaluationRemainingLabel->setText(
-        m_evaluationDaysRemaining >= 0
-            ? QString::number(m_evaluationDaysRemaining) +
-                  QStringLiteral(" day") +
-                  (m_evaluationDaysRemaining == 1 ? QString()
-                                                  : QStringLiteral("s"))
-            : QStringLiteral("Calculating..."));
-    return;
-  }
-
-  // Free / expired
-  ui->planSummaryLabel->setText(QStringLiteral("Plan status: Free tier"));
-  applyBadge(freeColors);
-  ui->evaluationRemainingLabel->setText(QStringLiteral("Ended"));
-}
-
-void AccountDialog::onRefreshClicked() const {
-  if (!m_accountManager)
-    return;
-  setCheckingState(true);
-  m_accountManager->checkPurchase(m_accountManager->serial(), /*force=*/true);
-}
-
-void AccountDialog::onPurchaseClicked() const {
-  if (!m_accountManager)
-    return;
-
-  // Stop the attention flash — the user has seen it.
-  if (m_flashTimer) {
-    m_flashTimer->stop();
-    m_flashTimer->deleteLater();
-    // m_flashTimer is mutable-style; cast away const for the cleanup.
-    const_cast<AccountDialog *>(this)->m_flashTimer = nullptr;
-    ui->purchaseBtn->setStyleSheet(QString());
-  }
-
-  if (m_isPaidPlan && m_canUpgradePaidPlan) {
-    const int answer = QMessageBox::question(
-        nullptr, QStringLiteral("Upgrade License"),
-        QStringLiteral("Your current Pro license is active.\n\n"
-                       "Do you want to open the purchase page to upgrade?"),
-        QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
-    if (answer != QMessageBox::Yes)
-      return;
-  }
-
-  const QString url = m_accountManager->config().checkoutUrlTemplate.arg(
-      m_accountManager->serial());
-  QDesktopServices::openUrl(QUrl(url));
-}
-
-void AccountDialog::onPortalClicked() const {
-  if (!m_accountManager)
-    return;
-  QDesktopServices::openUrl(
-      QUrl(m_accountManager->config().selfServicePortalUrl));
-}
-
-void AccountDialog::showEvent(QShowEvent *event) {
-  QDialog::showEvent(event);
-  // Re-apply badge colours on every open — the palette is guaranteed to be
-  // fully resolved by the time showEvent fires, even on first open.
-  const bool paidPlan = m_isPaidPlan;
-  const bool evaluation = m_isEvaluationActive;
-  refreshPlanVisuals(paidPlan, evaluation);
-}
-
-void AccountDialog::closeEvent(QCloseEvent *event) {
-  QDialog::closeEvent(event);
-}
-
-void AccountDialog::on_planCompareButton_clicked() {
-  using Plan = PlansComparisionDialog::Plan;
-  const Plan plan = m_isPaidPlan           ? Plan::Pro
-                    : m_isEvaluationActive ? Plan::Evaluation
-                                           : Plan::Free;
-  PlansComparisionDialog dialog(plan, m_evaluationDaysRemaining, this);
-  if (dialog.exec() == QDialog::Accepted)
-    onPurchaseClicked();
+    const bool failed = !checking && m_status.fromNetworkError;
+    setFootLine(State::Error, !failed ? QString()
+                                      : tr("Could not reach Ktechpit."));
 }

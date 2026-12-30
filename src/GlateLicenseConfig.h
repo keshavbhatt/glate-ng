@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include "AccountLicenseManager.h"
+
+#include <QCoreApplication>
 
 /**
  * @brief Returns the AccountLicenseConfig for Glate.
@@ -22,8 +25,8 @@ inline AccountLicenseConfig glateAccountLicenseConfig()
 
     // ── QSettings ─────────────────────────────────────────────────────────────
     // Must match QApplication::setOrganizationName / setApplicationName in main.cpp
-    cfg.settingsOrgName = QApplication::organizationName();
-    cfg.settingsAppName = QApplication::applicationName();
+    cfg.settingsOrgName = QCoreApplication::organizationName();
+    cfg.settingsAppName = QCoreApplication::applicationName();
 
     // ── API endpoints ─────────────────────────────────────────────────────────
     cfg.checkStatusEndpoint =

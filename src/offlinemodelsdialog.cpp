@@ -273,6 +273,7 @@ void OfflineModelsDialog::fillRow(Language& language)
 {
     auto* row = new ListRow(language.name, list());
     const int at = language.row != nullptr ? m_rows->indexOf(language.row) : m_rows->count();
+    const bool keyboard = language.row != nullptr && hasKeyboard(language.row);
     if (language.row != nullptr) {
         row->setVisible(!language.row->isHidden());
         language.row->hide();
@@ -336,6 +337,10 @@ void OfflineModelsDialog::fillRow(Language& language)
         row->setNote(tr("The download stopped: %1").arg(language.failure), State::Error, true);
         fetch(tr("Try again"), {}, tr("Download %1").arg(language.name));
         break;
+    }
+    keepRowOrder(m_rows, m_search);
+    if (keyboard) {
+        giveKeyboard(row);
     }
 }
 

@@ -19,9 +19,9 @@
 #include "slider.h"
 #include "systemtraymanager.h"
 #include "ttsdownloader.h"
-#include "ui_textoptionform.h"
 #include "AccountLicenseManager.h"
 #include "accountdialog.h"
+#include "licenseservice.h"
 
 class MainView;
 class GlateShell;
@@ -69,11 +69,15 @@ private slots:
   void on_copy_clicked();
   void on_src2_textChanged();
   void on_share_clicked();
-  void openSettings() const;
+  void openSettings();
   void on_history_clicked();
   void on_lineByline_clicked();
   void on_menu_clicked();
-  void openAccount() const;
+  void openAccount();
+  void askForPro(LicenseService::Feature feature);
+  void showSheet(tk::ui::Sheet *sheet);
+  void bringToFront();
+  void quit();
 
   // Account / licence
   void onLicenseStatusUpdated(const AccountLicenseManager::LicenseStatus &status);
@@ -107,7 +111,6 @@ private slots:
   void showRateLimitError(const QString &detail);
   bool fallBackOffline(const QString &detail);
   void updateWelcomeCard();
-  void textSelectionChanged(QTextEdit *editor);
   QString getLangName(const QString &langCode) const;
   QString getLangCode(const QString &langName) const;
   static void saveByTransId(const QString &translationId, const QString &reply);
@@ -126,15 +129,11 @@ private slots:
   void setPlayButtonState(const QString &buttonName, Reading state,
                           const QString &status = {}) const;
   QString activePlayButtonName() const;
-  bool resolveTtsVoiceConfig(const QString &baseLang, QString &ttsLang,
-                             QString &ttsCheckLang,
-                             QString &voiceGender) const;
   void toggleOrStartTts(const QString &buttonName, const QString &baseLang,
                         const QString &displayLang, const QString &text);
 
 private:
   MainView *ui;
-  Ui::textOptionForm textOptionForm;
 
   QPointer<LineByLine> m_lineByLine; // while its sheet is open
   Request *m_request = nullptr;
@@ -143,15 +142,12 @@ private:
   Settings *m_settingsWidget = nullptr;
   History *m_historyWidget = nullptr;
   glate::shortcut::GlobalShortcut *m_globalShortcut = nullptr;
-  QWidget *m_textOptionWidget = nullptr;
   Slider *m_slider = nullptr;
   SystemTrayManager *m_trayManager = nullptr;
 
-  QString m_selectedText;
-  bool m_playSelected = false;
   bool m_forceQuit = false;
   QString m_translationId;
-  QStringList m_langName, m_langCode, m_supportedTts;
+  QStringList m_langName, m_langCode;
   QSettings m_settings;
   QList<QStringList> m_currentTranslationData;
 
@@ -162,7 +158,7 @@ private:
 
   // Account / licence
   AccountLicenseManager *m_licenseManager  = nullptr;
-  AccountDialog         *m_accountDialog   = nullptr;
+  AccountLicenseManager::LicenseStatus m_licenseStatus;
   bool                   m_hasPremiumAccess = false;
   bool                   m_licenseKnown     = false;
 

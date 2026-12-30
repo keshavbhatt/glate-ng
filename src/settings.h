@@ -2,93 +2,89 @@
 #define SETTINGS_H
 
 #include <GlobalShortcut.h>
-#include <QList>
+
+#include <QHash>
+#include <QObject>
+#include <QPointer>
 #include <QSettings>
-#include <QWidget>
+#include <QVariant>
 
-class QAbstractButton;
-class QBoxLayout;
-class QButtonGroup;
-class QCheckBox;
 class QComboBox;
-class QFrame;
-class QKeySequenceEdit;
 class QLabel;
-class QPushButton;
-class QVBoxLayout;
 
-// The Settings window (DOCS/mocks/settings.html): one scrolling page with four
-// sections of cards, Translation, Quick Translate, Appearance and General.
-class Settings : public QWidget {
+namespace tk::ui {
+class NoteBox;
+class SettingsPage;
+class SettingsSheet;
+class Sheet;
+class Switch;
+} // namespace tk::ui
+
+// The user's choices and the sheet that shows them (DOCS/mocks/settings.html): Translation,
+// Quick Translate, Appearance and General. It lives as long as the window; the sheet is made
+// anew each time it opens.
+class Settings : public QObject {
   Q_OBJECT
 
 public:
-  explicit Settings(QWidget *parent = nullptr,
-                    glate::shortcut::GlobalShortcut *shortcut = nullptr);
-  ~Settings() override = default;
-signals:
-  // Offline translation (Pro): the switch changed, or "Manage languages" was clicked.
-  void offlineModeChanged(bool enabled);
-  void offlineLanguagesRequested();
+  enum Page { Translation, QuickTranslate, Appearance, General };
 
-public:
+  explicit Settings(glate::shortcut::GlobalShortcut *shortcut, QObject *parent = nullptr);
+  ~Settings() override;
+
   // Settings key for offline mode; read by MainWindow.
   static constexpr const char *kKeyOfflineMode = "offlineMode";
-  // Hides the offline rows when this build has no offline engine.
-  void setOfflineAvailable(bool available);
-  // "3 languages downloaded" and the like, under "Offline languages".
+
+  void open(QWidget *window, Page page = Translation);
+  [[nodiscard]] tk::ui::SettingsSheet *sheet() const;
+
+  // Glate codes and names, for the voices.
+  void setLanguageNames(const QHash<QString, QString> &names) { m_names = names; }
+  // "French and German, 65 MB", under "Offline languages".
   void setOfflineSummary(const QString &summary);
+  // Without offlineModeChanged(): for whoever changes it from outside.
   void setOfflineModeChecked(bool checked);
   [[nodiscard]] bool closeToTrayEnabled() const;
+  void setTrayAvailable(bool available) { m_trayAvailable = available; }
 
-protected:
-  void changeEvent(QEvent *event) override;
+signals:
+  // Offline translation (Pro): the switch changed, or "Manage..." was pressed.
+  void offlineModeChanged(bool enabled);
+  void offlineLanguagesRequested();
+  // "Restart now", after a choice that only a new start applies.
+  void restartRequested();
 
 private:
-  // A titled section and its card; rows are added to the returned layout.
-  QVBoxLayout *addSection(QVBoxLayout *page, const QString &title);
-  // One row: title and an optional muted line on the left, the control on
-  // the right. Returns the row; *hintOut gets the muted line when asked for.
-  QWidget *addRow(QVBoxLayout *card, const QString &title, const QString &hint,
-                  QWidget *control, QLabel **hintOut = nullptr);
-  // Buttons side by side that act as one choice (Theme, Closing the window).
-  QWidget *segmented(const QStringList &labels, QButtonGroup *group);
-  void buildTranslation(QVBoxLayout *page);
-  void buildQuickTranslate(QVBoxLayout *page);
-  void buildAppearance(QVBoxLayout *page);
-  void buildGeneral(QVBoxLayout *page);
-  void applyStyles();
-  void promptRestartRequiredDialog();
-  void setShortcut(const QKeySequence &sequence);
-  // The line under the keys and the Change button follow the global
-  // shortcut's state (DOCS/mocks/settings-shortcut.html).
-  void updateShortcutRow();
+  void buildTranslation(tk::ui::SettingsPage *page);
+  void fillVoices();
+  void buildQuickTranslate(tk::ui::SettingsPage *page);
+  // The row of the keys follows the global shortcut's state (settings.html, Quick Translate).
+  void fillKeys();
+  void recordKeys();
+  void buildAppearance(tk::ui::SettingsPage *page);
+  void buildGeneral(tk::ui::SettingsPage *page);
+  void showRestartNotes();
+  void setKeys(const QKeySequence &keys);
+  [[nodiscard]] bool ownTitleBar() const;
+  [[nodiscard]] QString uiLanguage() const;
 
-  QSettings settings;
-  glate::shortcut::GlobalShortcut *m_shortcut = nullptr;
-  bool m_restartPromptOpen = false;
+  QSettings m_settings;
+  glate::shortcut::GlobalShortcut *m_shortcut;
+  QHash<QString, QString> m_names;
+  QString m_offlineSummaryText;
+  bool m_trayAvailable = true;
+  // What this run started with, to tell whether a new start is needed.
+  bool m_startedTitleBar;
+  QString m_startedLanguage;
 
-  QList<QFrame *> m_cards;
-  QList<QWidget *> m_segments;
-  QList<QLabel *> m_badges;
-
-  // Translation
-  QCheckBox *m_offlineCheckBox = nullptr;
-  QLabel *m_offlineSummary = nullptr;
-  QList<QWidget *> m_offlineRows;
-  QComboBox *m_voiceCombo = nullptr;
-
-  // Quick Translate
-  QCheckBox *m_quickCheckBox = nullptr;
-  QKeySequenceEdit *m_keyEdit = nullptr;
-  QPushButton *m_shortcutButton = nullptr;
-  QLabel *m_shortcutHint = nullptr;
-
-  // Appearance and General
-  QButtonGroup *m_modeGroup = nullptr;
-  QCheckBox *m_csdCheckBox = nullptr;
-  QComboBox *m_languageCombo = nullptr;
-  QButtonGroup *m_closeGroup = nullptr;
+  // Parts of the open sheet.
+  QPointer<tk::ui::SettingsSheet> m_sheet;
+  QPointer<tk::ui::Switch> m_offline;
+  QPointer<QLabel> m_offlineSummary;
+  QPointer<QWidget> m_voices;
+  QPointer<QWidget> m_keys;
+  QPointer<tk::ui::NoteBox> m_titleBarNote;
+  QPointer<tk::ui::NoteBox> m_languageNote;
 };
 
 #endif // SETTINGS_H

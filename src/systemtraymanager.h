@@ -1,38 +1,40 @@
 #ifndef SYSTEMTRAYMANAGER_H
 #define SYSTEMTRAYMANAGER_H
 
-#include <QApplication>
-#include <QMenu>
+#include <QKeySequence>
 #include <QObject>
 #include <QSystemTrayIcon>
 
+#include <memory>
+
+class QAction;
+class QMenu;
+
+// The icon in the tray and its menu (DOCS/mocks/menus.html).
 class SystemTrayManager : public QObject {
   Q_OBJECT
+
 public:
   explicit SystemTrayManager(QObject *parent = nullptr);
-  ~SystemTrayManager();
+  ~SystemTrayManager() override;
 
-  void updateMenu(bool windowVisible);
-  bool isTrayAvailable() const;
+  [[nodiscard]] bool isTrayAvailable() const;
+  // The keys of Quick Translate, shown beside its item; empty when there are none.
+  void setQuickKeys(const QString &keys);
+  [[nodiscard]] QMenu *menu() const { return m_menu.get(); }
 
 signals:
-  void showWindow();
-  void hideWindow();
+  void openRequested();
+  // A press on the icon: shows the window, or hides it.
+  void toggleRequested();
+  void translateRequested();
+  void settingsRequested();
   void quitRequested();
 
 private:
-  QSystemTrayIcon *trayIcon = nullptr;
-  QMenu *m_trayMenu = nullptr;
-  QAction *m_showAction = nullptr;
-  QAction *m_hideAction = nullptr;
-  QAction *m_quitAction = nullptr;
-  bool m_windowVisible = true;
-
-private slots:
-  void showMainWindow();
-  void hideMainWindow();
-  void onTrayIconActivated(QSystemTrayIcon::ActivationReason reason);
-  void quitApplication();
+  std::unique_ptr<QMenu> m_menu;
+  QSystemTrayIcon *m_icon = nullptr;
+  QAction *m_translate = nullptr;
 };
 
 #endif // SYSTEMTRAYMANAGER_H

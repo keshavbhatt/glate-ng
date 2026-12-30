@@ -11,6 +11,9 @@ if(GLATE_SNAP_RUNTIME)
     list(APPEND GLATE_TEST_ENV
         "LD_LIBRARY_PATH=${GLATE_SNAP_RUNTIME_LIB_PATH}"
         "QT_PLUGIN_PATH=${GLATE_SNAP_RUNTIME}/usr/lib/x86_64-linux-gnu/qt6/plugins"
+        # Qt Multimedia, for the tests that open the whole window
+        "SPA_PLUGIN_DIR=${GLATE_SNAP_RUNTIME}/usr/lib/x86_64-linux-gnu/spa-0.2"
+        "PIPEWIRE_MODULE_DIR=${GLATE_SNAP_RUNTIME}/usr/lib/x86_64-linux-gnu/pipewire-0.3"
     )
 endif()
 
@@ -92,3 +95,19 @@ target_sources(tst_translation_reply PRIVATE
     "${PROJECT_SOURCE_DIR}/src/translationreply.cpp"
     "${PROJECT_SOURCE_DIR}/src/translationreply.h")
 target_include_directories(tst_translation_reply PRIVATE "${PROJECT_SOURCE_DIR}/src")
+
+# The app's own window and every sheet, one process for each look so that they run side by side.
+qt_add_executable(tst_guards tst_guards.cpp)
+set_target_properties(tst_guards PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON AUTOMOC ON)
+glate_set_warnings(tst_guards)
+glate_add_resources(tst_guards ${GLATE_GLYPHS})
+target_compile_definitions(tst_guards PRIVATE GLATE_VERSION="${PROJECT_VERSION}")
+target_link_libraries(tst_guards PRIVATE glate_app ktechpit_style_testing Qt6::Test)
+foreach(look light dark large largest small wide)
+    add_test(NAME tst_guards_${look} COMMAND tst_guards guards:${look})
+    set_tests_properties(tst_guards_${look} PROPERTIES ENVIRONMENT "${GLATE_TEST_ENV}"
+        LABELS "gui" TIMEOUT 120)
+endforeach()
+add_test(NAME tst_app COMMAND tst_guards anOldVoiceIsKept theKeyboardStaysOnItsRow
+    historyTakesBackWhatWasRemoved ffmpegGetsOneChain)
+set_tests_properties(tst_app PROPERTIES ENVIRONMENT "${GLATE_TEST_ENV}" LABELS "gui" TIMEOUT 60)

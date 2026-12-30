@@ -3,7 +3,7 @@
 #include "Logging.h"
 #include "sharewidget.h"
 #include "ttsdownloader.h"
-#include "utils.h"
+#include "voices.h"
 
 #include <tk/ui/ui.h>
 
@@ -172,8 +172,8 @@ void AudioExportDialog::buildChoices() {
   grid->setColumnStretch(1, 1);
 
   QStringList voices;
-  for (const VoiceOption &voice : utils::availableVoices())
-    voices << voice.displayName;
+  for (const glate::voices::Voice &voice : glate::voices::offered(m_langCode))
+    voices << voice.name;
   Field *voice = Field::combo(tr("Voice"), voices);
   m_voice = voice->comboBox();
   m_voice->setMaxVisibleItems(14);
@@ -284,8 +284,12 @@ void AudioExportDialog::loadChoices() {
     if (index >= 0)
       box->setCurrentIndex(index);
   };
-  m_voice->setCurrentIndex(qBound(0, s.value(QStringLiteral("shareAudioVoiceGender"), 0).toInt(),
-                                  m_voice->count() - 1));
+  // The voice that reads this language; another one is for this file only.
+  const QString reads = glate::voices::voiceFor(m_langCode).id;
+  const QList<glate::voices::Voice> voices = glate::voices::offered(m_langCode);
+  for (int i = 0; i < voices.size(); ++i)
+    if (voices.at(i).id == reads)
+      m_voice->setCurrentIndex(i);
   // Before 4.7 the list had two kinds of MP3, stored by their place in it.
   const int before = get("format", 0).toInt();
   const QString type =
@@ -312,7 +316,6 @@ void AudioExportDialog::saveChoices() const {
   const auto put = [&s](const char *key, const QVariant &value) {
     s.setValue(QStringLiteral("audio_export/") + QLatin1String(key), value);
   };
-  s.setValue(QStringLiteral("shareAudioVoiceGender"), m_voice->currentIndex());
   put("type", QLatin1String(kFormats[m_format->currentIndex()].extension));
   put("bitrate", m_bitrate->currentData());
   put("sample_rate", m_sampleRate->currentData());
@@ -384,10 +387,11 @@ void AudioExportDialog::start(Purpose purpose) {
     return;
   }
   m_parts.clear();
-  const VoiceOption voice = utils::availableVoices().value(m_voice->currentIndex());
-  const QString language = !voice.langOverride.isEmpty() ? voice.langOverride
-                           : m_langCode.isEmpty()        ? QStringLiteral("en")
-                                                         : m_langCode;
+  const glate::voices::Voice voice =
+      glate::voices::offered(m_langCode).value(m_voice->currentIndex());
+  const QString language = !voice.accent.isEmpty() ? voice.accent
+                           : m_langCode.isEmpty()  ? QStringLiteral("en")
+                                                   : m_langCode;
   setStage(Stage::Speaking);
   m_speech->start(m_text, language, voice.gender);
 }

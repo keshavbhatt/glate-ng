@@ -2,11 +2,51 @@
 
 #include <tk/ui/ui.h>
 
+#include <QApplication>
 #include <QHBoxLayout>
 #include <QScrollArea>
 #include <QVBoxLayout>
 
 #include <algorithm>
+
+// Rows that are replaced were made last, so Tab would reach them last. This puts them back in the
+// order they are seen in, after the control `before`.
+inline void keepRowOrder(const QLayout *rows, QWidget *before) {
+  for (int i = 0; i < rows->count(); ++i) {
+    QWidget *row = rows->itemAt(i)->widget();
+    if (row == nullptr)
+      continue;
+    row->raise();
+    QList<QWidget *> stops = row->findChildren<QWidget *>();
+    stops.prepend(row);
+    for (QWidget *stop : std::as_const(stops)) {
+      if ((stop->focusPolicy() & Qt::TabFocus) == 0)
+        continue;
+      QWidget::setTabOrder(before, stop);
+      before = stop;
+    }
+  }
+}
+
+// Whether the keyboard is in `row`, which is about to be replaced.
+inline bool hasKeyboard(const QWidget *row) {
+  const QWidget *focus = QApplication::focusWidget();
+  return focus != nullptr && (focus == row || row->isAncestorOf(focus));
+}
+
+// Gives the keyboard to the first control of `row`.
+inline void giveKeyboard(QWidget *row) {
+  QList<QWidget *> stops = row->findChildren<QWidget *>();
+  stops.prepend(row);
+  for (QWidget *stop : std::as_const(stops)) {
+    if ((stop->focusPolicy() & Qt::TabFocus) != 0 && stop->isEnabled()) {
+      if (!stop->testAttribute(Qt::WA_WState_ExplicitShowHide))
+        stop->show(); // new in a layout, which shows it only later
+      stop->setFocus(Qt::OtherFocusReason);
+      return;
+    }
+  }
+}
 
 // A sheet with a long list: the list scrolls and runs to the sheet's edge, where its scroll bar
 // belongs, while what is above it and the foot stay in place.

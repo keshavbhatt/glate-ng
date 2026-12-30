@@ -26,15 +26,16 @@ public:
 
   // A file name from the first words of `text`, without its extension.
   [[nodiscard]] static QString fileNameFor(const QString &text);
+  void saveText();
 
 private:
   void sendMail();
   void createLink();
-  void saveText();
   void showLink();
   void showSaved();
   [[nodiscard]] QString text() const;
   // Puts a fresh row in the place of `*slot`.
+  void settle(tk::ui::ListRow *row, bool keyboard);
   tk::ui::ListRow *renew(tk::ui::ListRow **slot, const QString &icon, const QString &title);
 
   QPlainTextEdit *m_text;

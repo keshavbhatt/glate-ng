@@ -3,6 +3,7 @@
 #include "Mail.h"
 #include "audioexportdialog.h"
 #include "licenseservice.h"
+#include "listsheet.h"
 
 #include <tk/ui/ui.h>
 
@@ -55,7 +56,7 @@ Share::Share(const QString &text, const QString &langCode, QWidget *parent)
   m_audio->setClickable(true);
   m_audio->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, 16));
   connect(m_audio, &ListRow::clicked, this, [this] {
-    if (LicenseService::instance()->checkAccess(tr("Export as audio")))
+    if (LicenseService::instance()->checkAccess(LicenseService::Feature::Audio))
       (new AudioExportDialog(this->text(), m_langCode))->openOver(this);
   });
   rows->addWidget(m_audio);
@@ -93,6 +94,13 @@ QString Share::fileNameFor(const QString &text) {
   return name.isEmpty() ? tr("Translation") : name;
 }
 
+// After a row was replaced: the keyboard goes on from where it was.
+void Share::settle(ListRow *row, bool keyboard) {
+  keepRowOrder(m_rows->layout(), m_text);
+  if (keyboard)
+    giveKeyboard(row);
+}
+
 ListRow *Share::renew(ListRow **slot, const QString &icon, const QString &title) {
   auto *row = new ListRow(title, m_rows);
   row->setLeadingIcon(icon);
@@ -113,7 +121,7 @@ void Share::sendMail() {
 // ── A link on paste.rs ──────────────────────────────────────────────────────
 
 void Share::createLink() {
-  if (!LicenseService::instance()->checkAccess(tr("Create a link")))
+  if (!LicenseService::instance()->checkAccess(LicenseService::Feature::Link))
     return;
   m_linkUrl.clear();
   m_linkError.clear();
@@ -151,6 +159,7 @@ void Share::createLink() {
 }
 
 void Share::showLink() {
+  const bool keyboard = hasKeyboard(m_link);
   const auto small = [](const QString &words) {
     return button(words, Kind::Default, Size::Small);
   };
@@ -191,6 +200,7 @@ void Share::showLink() {
     row->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, 16));
     connect(row, &ListRow::clicked, this, &Share::createLink);
   }
+  settle(m_link, keyboard);
 }
 
 // ── A text file ─────────────────────────────────────────────────────────────
@@ -220,6 +230,7 @@ void Share::saveText() {
 
 void Share::showSaved() {
   const QFileInfo saved(m_savedPath);
+  const bool keyboard = hasKeyboard(m_file);
   ListRow *row = renew(&m_file, QStringLiteral("file-text"),
                        m_savedPath.isEmpty() ? tr("Save as text...")
                                              : tr("Saved as %1").arg(saved.fileName()));
@@ -230,6 +241,7 @@ void Share::showSaved() {
       QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
     });
     row->addAction(show);
+    settle(row, keyboard);
     return;
   }
   if (m_saveError.isEmpty())
@@ -239,4 +251,5 @@ void Share::showSaved() {
   row->setClickable(true);
   row->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, 16));
   connect(row, &ListRow::clicked, this, &Share::saveText);
+  settle(row, keyboard);
 }

@@ -1,70 +1,51 @@
 #include "systemtraymanager.h"
 
-SystemTrayManager::SystemTrayManager(QObject *parent) : QObject{parent} {
-  if (QSystemTrayIcon::isSystemTrayAvailable()) {
-    trayIcon =
-        new QSystemTrayIcon(QIcon(":/icons/app/icon-64.png"), this->parent());
-    trayIcon->setToolTip(qApp->applicationName() + " " +
-                         qApp->applicationVersion());
+#include <tk/ui/overlays.h>
 
-    m_trayMenu = new QMenu(nullptr);
-    m_showAction =
-        new QAction(tr("Restore %1").arg(qApp->applicationName()), this);
-    m_hideAction =
-        new QAction(tr("Minimize to Tray"), this);
-    m_quitAction = new QAction(tr("Quit"), this);
+#include <QAction>
+#include <QApplication>
+#include <QMenu>
 
-    m_trayMenu->addAction(m_showAction);
-    m_trayMenu->addAction(m_hideAction);
-    m_trayMenu->addSeparator();
-    m_trayMenu->addAction(m_quitAction);
+SystemTrayManager::SystemTrayManager(QObject *parent)
+    : QObject(parent), m_menu(std::make_unique<QMenu>()) {
+  using namespace tk::ui;
+  addMenuHeading(m_menu.get(), QApplication::applicationName());
+  const auto item = [this](const char *icon, const QString &name, auto signal) {
+    QAction *action = addMenuItem(m_menu.get(), QLatin1String(icon), name);
+    connect(action, &QAction::triggered, this, signal);
+    return action;
+  };
+  item("languages", tr("Open Glate"), &SystemTrayManager::openRequested);
+  m_translate = item("keyboard", tr("Translate the selected text"),
+                     &SystemTrayManager::translateRequested);
+  m_menu->addSeparator();
+  item("settings", tr("Settings"), &SystemTrayManager::settingsRequested);
+  m_menu->addSeparator();
+  item("power", tr("Quit Glate"), &SystemTrayManager::quitRequested);
 
-    trayIcon->setContextMenu(m_trayMenu);
-
-    connect(m_showAction, &QAction::triggered, this,
-            &SystemTrayManager::showMainWindow);
-    connect(m_hideAction, &QAction::triggered, this,
-            &SystemTrayManager::hideMainWindow);
-    connect(m_quitAction, &QAction::triggered, this,
-            &SystemTrayManager::quitApplication);
-    connect(trayIcon, &QSystemTrayIcon::activated, this,
-            &SystemTrayManager::onTrayIconActivated);
-
-    trayIcon->show();
-  }
+  if (!QSystemTrayIcon::isSystemTrayAvailable())
+    return;
+  m_icon = new QSystemTrayIcon(QIcon(QStringLiteral(":/icons/app/icon-64.png")), this);
+  m_icon->setToolTip(QApplication::applicationName());
+  m_icon->setContextMenu(m_menu.get());
+  connect(m_icon, &QSystemTrayIcon::activated, this,
+          [this](QSystemTrayIcon::ActivationReason reason) {
+            if (reason == QSystemTrayIcon::Trigger)
+              emit toggleRequested();
+          });
+  m_icon->show();
 }
 
 SystemTrayManager::~SystemTrayManager() {
-  if (trayIcon)
-    delete trayIcon;
+  delete m_icon; // before its menu
 }
 
 bool SystemTrayManager::isTrayAvailable() const {
-  return QSystemTrayIcon::isSystemTrayAvailable() && trayIcon != nullptr;
+  return m_icon != nullptr && QSystemTrayIcon::isSystemTrayAvailable();
 }
 
-void SystemTrayManager::updateMenu(bool windowVisible) {
-  m_windowVisible = windowVisible;
-  if (isTrayAvailable()) {
-    m_showAction->setEnabled(!windowVisible);
-    m_hideAction->setEnabled(windowVisible);
-  }
+void SystemTrayManager::setQuickKeys(const QString &keys) {
+  // Shown only: the keys belong to the desktop or to the global grab, not to this menu.
+  const QString name = tr("Translate the selected text");
+  m_translate->setText(keys.isEmpty() ? name : name + QLatin1Char('\t') + keys);
 }
-
-void SystemTrayManager::onTrayIconActivated(
-    QSystemTrayIcon::ActivationReason reason) {
-  if (reason == QSystemTrayIcon::Trigger ||
-      reason == QSystemTrayIcon::DoubleClick) {
-    if (m_windowVisible) {
-      hideMainWindow();
-    } else {
-      showMainWindow();
-    }
-  }
-}
-
-void SystemTrayManager::showMainWindow() { emit showWindow(); }
-
-void SystemTrayManager::hideMainWindow() { emit hideWindow(); }
-
-void SystemTrayManager::quitApplication() { emit quitRequested(); }

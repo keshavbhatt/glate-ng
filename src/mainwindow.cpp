@@ -13,6 +13,8 @@
 #include "translationreply.h"
 #include "audioexportdialog.h"
 #include "historysheet.h"
+#include "planscomparisiondialog.h"
+#include "voices.h"
 #include "mainview.h"
 #include "utils.h"
 
@@ -33,6 +35,7 @@
 #include <QMimeData>
 #include <QTabWidget>
 #include <QTimer>
+#include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
 #include <QScrollBar>
@@ -65,20 +68,20 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
 
   m_trayManager = new SystemTrayManager(this);
 
-  connect(m_trayManager, &SystemTrayManager::showWindow, this, [=, this]() {
-    this->showNormal();
-    m_trayManager->updateMenu(this->isVisible());
+  connect(m_trayManager, &SystemTrayManager::openRequested, this, &MainWindow::bringToFront);
+  connect(m_trayManager, &SystemTrayManager::toggleRequested, this, [this] {
+    if (isVisible() && !isMinimized())
+      hide();
+    else
+      bringToFront();
   });
-  connect(m_trayManager, &SystemTrayManager::hideWindow, this, [=, this]() {
-    this->hide();
-    m_trayManager->updateMenu(this->isVisible());
+  connect(m_trayManager, &SystemTrayManager::translateRequested, this,
+          [this] { quickTranslate({}); });
+  connect(m_trayManager, &SystemTrayManager::settingsRequested, this, [this] {
+    bringToFront();
+    openSettings();
   });
-  connect(m_trayManager, &SystemTrayManager::quitRequested, this, [=, this]() {
-    m_forceQuit = true;
-    this->close();
-  });
-
-  m_trayManager->updateMenu(true);
+  connect(m_trayManager, &SystemTrayManager::quitRequested, this, &MainWindow::quit);
 
   this->setWindowTitle(QApplication::applicationName() + " v" +
                        QApplication::applicationVersion());
@@ -183,8 +186,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
             if (!activeButton.isEmpty() &&
                 state == QMediaPlayer::StoppedState) {
               setPlayButtonState(activeButton, Reading::Idle);
-              m_playSelected = false;
-              m_selectedText.clear();
             }
             if (!activeButton.isEmpty() &&
                 state == QMediaPlayer::PlayingState) {
@@ -232,13 +233,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
 
   m_clipboard = QApplication::clipboard();
 
-  // LicenseService is the single point that any class calls for Pro gating.
-  // MainWindow connects its upgradeRequested() to the Account dialog here.
-  connect(LicenseService::instance(), &LicenseService::upgradeRequested,
-          this, [this]() {
-              openAccount();
-              m_accountDialog->highlightPurchaseButton();
-          });
+  // Every class asks LicenseService before it uses a feature of Pro; the question is put here.
+  connect(LicenseService::instance(), &LicenseService::proNeeded, this, &MainWindow::askForPro);
 
   // init settings
   init_settings();
@@ -265,15 +261,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
   connect(m_licenseManager, &AccountLicenseManager::licenseStatusUpdated,
           this, &MainWindow::onLicenseStatusUpdated);
 
-  // Account dialog, created once, shown on demand via the toolbar button
-  m_accountDialog = new AccountDialog(this);
-  m_accountDialog->setWindowFlag(Qt::Dialog);
-  m_accountDialog->setWindowModality(Qt::NonModal);
-  m_accountDialog->setAccountManager(m_licenseManager);
-
   // Restore / generate the serial and kick off a background licence check.
   m_licenseManager->ensureSerial();
-  m_accountDialog->setSerial(m_licenseManager->serial());
   m_licenseManager->checkPurchase(m_licenseManager->serial());
 
   QMetaObject::connectSlotsByName(this);
@@ -327,11 +316,24 @@ void MainWindow::init_settings() {
       tr("Quick Translate: translate the selected text"), this);
   connect(m_globalShortcut, &glate::shortcut::GlobalShortcut::activated, this,
           &MainWindow::quickTranslate);
-  m_settingsWidget = new Settings(this, m_globalShortcut);
-  m_settingsWidget->setWindowTitle(QApplication::applicationName() +
-                                   " | Settings");
-  m_settingsWidget->setWindowFlag(Qt::Dialog);
-  m_settingsWidget->setWindowModality(Qt::NonModal);
+  m_settingsWidget = new Settings(m_globalShortcut, this);
+  m_settingsWidget->setTrayAvailable(m_trayManager->isTrayAvailable());
+  QHash<QString, QString> names;
+  for (int i = 0; i < m_langCode.size(); ++i)
+    names.insert(m_langCode.at(i), m_langName.value(i));
+  m_settingsWidget->setLanguageNames(names);
+  connect(m_settingsWidget, &Settings::restartRequested, this, [this] {
+    qApp->setProperty("glate.restart", true); // main() starts the next one
+    quit();
+  });
+  const auto showKeys = [this] {
+    using glate::shortcut::GlobalShortcut;
+    m_trayManager->setQuickKeys(m_globalShortcut->state() == GlobalShortcut::State::Active
+                                    ? m_globalShortcut->trigger()
+                                    : QString());
+  };
+  connect(m_globalShortcut, &glate::shortcut::GlobalShortcut::stateChanged, this, showKeys);
+  showKeys();
 }
 
 void MainWindow::quickTranslate(const QByteArray &activationToken) {
@@ -346,10 +348,7 @@ void MainWindow::quickTranslate(const QByteArray &activationToken) {
   // focus to a window that appears: show it anew.
   if (wayland && activationToken.isEmpty() && isVisible() && !isActiveWindow())
     hide();
-  setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
-  show();
-  raise();
-  activateWindow();
+  bringToFront();
   // On Wayland the selection is only offered to the active window: wait for
   // that, but not forever. X11 and Windows have it at once.
   if (!wayland || isActiveWindow()) {
@@ -395,47 +394,6 @@ void MainWindow::translateSelection() {
   ui->translate->click();
 }
 
-void MainWindow::textSelectionChanged(QTextEdit *editor) {
-  const QString selection = editor->textCursor().selectedText().trimmed();
-  if (!selection.isEmpty()) {
-    m_textOptionWidget->setObjectName("selection_" + editor->objectName());
-    m_textOptionWidget->move(QCursor::pos().x(), QCursor::pos().y() + 10);
-    m_textOptionWidget->resize(m_textOptionWidget->minimumSizeHint());
-    m_textOptionWidget->adjustSize();
-    m_textOptionWidget->show();
-
-    textOptionForm.readPushButton->disconnect();
-    textOptionForm.copyPushButton->disconnect();
-
-    connect(textOptionForm.readPushButton, &QPushButton::clicked, this, [=, this]() {
-      if (this->findChild<QTextEdit *>(m_textOptionWidget->objectName()
-                                           .split("selection_")
-                                           .last()
-                                           .trimmed()) != nullptr) {
-        m_playSelected = true;
-        m_selectedText = selection;
-        if (m_textOptionWidget->objectName()
-                .split("selection_")
-                .last()
-                .trimmed() == "src1") {
-          on_play1_clicked();
-        } else {
-          on_play2_clicked();
-        }
-        m_textOptionWidget->hide();
-      }
-    });
-
-    connect(textOptionForm.copyPushButton, &QPushButton::clicked, this, [=, this]() {
-      m_clipboard->setText(selection);
-      m_textOptionWidget->hide();
-    });
-  } else {
-    m_playSelected = false;
-    m_selectedText.clear();
-  }
-}
-
 bool MainWindow::eventFilter(QObject *o, QEvent *e) {
   // In the text boxes Shift+Return would insert a line break: translate
   // instead. One key press brings ShortcutOverride, KeyPress and KeyRelease
@@ -462,20 +420,24 @@ bool MainWindow::eventFilter(QObject *o, QEvent *e) {
 
 
 
+void MainWindow::bringToFront() {
+  setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+  show();
+  raise();
+  activateWindow();
+}
+
+void MainWindow::quit() {
+  m_forceQuit = true;
+  close();
+}
+
 void MainWindow::closeEvent(QCloseEvent *event) {
 
   m_settings.setValue("geometry", saveGeometry());
   m_settings.setValue("windowState", saveState());
 
-  // Use live UI state for this close action, then persist it.
-  const bool closeToTray =
-      m_settingsWidget != nullptr
-          ? m_settingsWidget->closeToTrayEnabled()
-          : m_settings.value("closeToTray", true).toBool();
-  m_settings.setValue("closeToTray", closeToTray);
-
-  if (!m_forceQuit && m_trayManager->isTrayAvailable() && closeToTray) {
-    m_trayManager->updateMenu(false);
+  if (!m_forceQuit && m_settingsWidget->closeToTrayEnabled()) {
     this->hide();
     event->ignore();
     return;
@@ -500,18 +462,6 @@ void MainWindow::readLangCode() {
     m_langCode.append(langItem.at(1).trimmed());
   }
   lang.close();
-
-  // TTS
-  QFile tts(":/resources/tts.glate");
-  if (!tts.open(QIODevice::ReadOnly)) {
-    qWarning("Unable to open file");
-    return;
-  }
-  while (!tts.atEnd()) {
-    auto ttsCode = QString(tts.readLine());
-    m_supportedTts.append(ttsCode.trimmed());
-  }
-  tts.close();
 }
 
 MainWindow::~MainWindow() {
@@ -870,8 +820,6 @@ void MainWindow::stopTtsSession(bool stopPlayer) {
   m_ttsSessionActive = false;
   m_ttsLocalFiles.clear();
   m_ttsCurrentIndex = -1;
-  m_playSelected = false;
-  m_selectedText.clear();
   resetPlayIcons();
 }
 
@@ -908,21 +856,6 @@ void MainWindow::startTtsSession(const QString &playerName, const QString &text,
   m_ttsDownloader->start(text, ttsLang, voiceGender);
 }
 
-bool MainWindow::resolveTtsVoiceConfig(const QString &baseLang, QString &ttsLang,
-                                       QString &ttsCheckLang,
-                                       QString &voiceGender) const {
-  const int voiceIdx = m_settings.value("voiceGender", 0).toInt();
-  const auto voices = utils::availableVoices();
-  const VoiceOption &voiceConf =
-      voiceIdx < voices.size() ? voices.at(voiceIdx) : voices.first();
-
-  voiceGender = voiceConf.gender;
-  ttsLang = voiceConf.langOverride.isEmpty() ? baseLang : voiceConf.langOverride;
-  ttsCheckLang =
-      voiceConf.langOverride.isEmpty() ? baseLang
-                                       : voiceConf.langOverride.split('-').first();
-  return true;
-}
 
 void MainWindow::toggleOrStartTts(const QString &buttonName,
                                   const QString &baseLang,
@@ -942,12 +875,7 @@ void MainWindow::toggleOrStartTts(const QString &buttonName,
     stopTtsSession(true);
   }
 
-  QString ttsLang;
-  QString ttsCheckLang;
-  QString voiceGender;
-  resolveTtsVoiceConfig(baseLang, ttsLang, ttsCheckLang, voiceGender);
-
-  if (!m_supportedTts.contains(ttsCheckLang, Qt::CaseInsensitive)) {
+  if (!glate::voices::canRead(baseLang)) {
     ui->showNote(tk::ui::State::Warning,
                  tr("Glate cannot read %1 aloud: the speech service has no voice for it.")
                      .arg(displayLang));
@@ -961,21 +889,19 @@ void MainWindow::toggleOrStartTts(const QString &buttonName,
   m_lastReading = [this, buttonName, baseLang, displayLang, text] {
     toggleOrStartTts(buttonName, baseLang, displayLang, text);
   };
-  startTtsSession(buttonName, text, ttsLang, voiceGender);
+  const glate::voices::Voice voice = glate::voices::voiceFor(baseLang);
+  startTtsSession(buttonName, text, voice.accent.isEmpty() ? baseLang : voice.accent,
+                  voice.gender);
 }
 
 void MainWindow::on_play2_clicked() {
   QString text = ui->src2->toPlainText();
-  if (m_playSelected)
-    text = m_selectedText;
 
   toggleOrStartTts("play2", getTransLang(), languageName(getTransLang()), text);
 }
 
 void MainWindow::on_play1_clicked() {
   QString text = ui->src1->toPlainText();
-  if (m_playSelected)
-    text = m_selectedText;
 
   toggleOrStartTts("play1", getSourceLang(), getLangName(getSourceLang()), text);
 }
@@ -1025,11 +951,7 @@ void MainWindow::on_share_clicked() {
   (new Share(ui->src2->toPlainText(), getTransLang()))->open(this);
 }
 
-void MainWindow::openSettings() const {
-  if (m_settingsWidget->isVisible() == false) {
-    m_settingsWidget->showNormal();
-  }
-}
+void MainWindow::openSettings() { m_settingsWidget->open(this); }
 
 void MainWindow::on_history_clicked() {
   m_historyWidget->loadHistory();
@@ -1111,13 +1033,33 @@ void MainWindow::showTour() {
 
 // ── Account / licence ─────────────────────────────────────────────────────────
 
-void MainWindow::openAccount() const {
-    if (m_accountDialog->isVisible()) {
-        m_accountDialog->raise();
-        m_accountDialog->activateWindow();
-        return;
+void MainWindow::openAccount() {
+  showSheet(new AccountSheet(m_licenseManager, m_licenseStatus));
+}
+
+// Over the sheet that is open, which comes back afterwards, or over the window.
+void MainWindow::showSheet(tk::ui::Sheet *sheet) {
+  for (auto *open : findChildren<tk::ui::Sheet *>()) {
+    if (open != sheet && open->isOpen() && open->isVisible()) {
+      sheet->openOver(open);
+      return;
     }
-    m_accountDialog->showNormal();
+  }
+  sheet->open(this);
+}
+
+void MainWindow::askForPro(LicenseService::Feature feature) {
+  auto *question = new ProQuestion(feature, m_licenseManager);
+  connect(question, &ProQuestion::freeWayChosen, this, [this, feature] {
+    if (feature == LicenseService::Feature::Offline) {
+      setOfflineMode(false);
+      if (m_settingsWidget->sheet() == nullptr && !ui->src1->document()->isEmpty())
+        translate_clicked();
+    } else if (auto *share = findChild<Share *>()) {
+      share->saveText();
+    }
+  });
+  showSheet(question);
 }
 
 void MainWindow::onLicenseStatusUpdated(
@@ -1128,16 +1070,7 @@ void MainWindow::onLicenseStatusUpdated(
     // Keep the centralized gate in sync, all Pro-gated features read from here.
     LicenseService::instance()->setHasPaidAccess(status.hasPaidAccess);
 
-    // Let the upgrade dialog know whether the user has had a trial so it can
-    // show contextually appropriate copy ("eval ended" vs "try for free").
-    using ES = LicenseService::EvaluationState;
-    const ES evalState = status.evaluationActive
-        ? ES::Active
-        : (!status.active && status.evaluationEndTimestamp > 0)
-              ? ES::Expired
-              : ES::Unknown;
-    LicenseService::instance()->setEvaluationState(evalState);
-    LicenseService::instance()->setEvaluationDurationDays(m_licenseManager->config().evaluationDurationSecs / 86400);
+    m_licenseStatus = status;
 
     qCInfo(glate::shell::lcLicense)
         << "licence status:"
@@ -1163,7 +1096,6 @@ void MainWindow::initOffline() {
   m_offline = new OfflineTranslator(m_modelStore, this);
 
   const bool available = TranslationEngine::isAvailable();
-  m_settingsWidget->setOfflineAvailable(available);
   if (!available)
     m_settingsWidget->setOfflineModeChecked(false);
 
@@ -1289,7 +1221,7 @@ void MainWindow::translateOffline(const QString &text) {
   }
   // The licence may have lapsed since offline mode was turned on. Never fall
   // back to the online service silently: the user expects text to stay local.
-  if (!LicenseService::instance()->checkAccess(tr("Offline translation")))
+  if (!LicenseService::instance()->checkAccess(LicenseService::Feature::Offline))
     return;
 
   const QString to = getTransLang();
@@ -1406,7 +1338,7 @@ void MainWindow::showOfflineLanguages(const QStringList &downloadCodes) {
   for (int i = 0; i < m_langCode.size(); ++i)
     names.insert(m_langCode.at(i).trimmed(), m_langName.value(i).trimmed());
   m_offlineDialog = new OfflineModelsDialog(m_modelManager, m_modelStore, names);
-  m_offlineDialog->open(this);
+  showSheet(m_offlineDialog);
   if (!downloadCodes.isEmpty())
     m_offlineDialog->downloadLanguages(downloadCodes);
 }
@@ -1421,14 +1353,16 @@ void MainWindow::updateOfflineSummary() {
         languages.append(side);
     }
   }
-  const QString size = QLocale().formattedDataSize(bytes, 1);
-  QString summary;
-  if (languages.isEmpty())
-    summary = tr("No languages downloaded");
-  else if (languages.size() == 1)
-    summary = tr("1 language, %1").arg(size);
-  else
-    summary = tr("%1 languages, %2").arg(languages.size()).arg(size);
+  const QString size = tr("%1 MB").arg(QLocale().toString(qRound(double(bytes) / 1e6)));
+  QStringList names;
+  for (const QString &side : std::as_const(languages))
+    names.append(getLangName(glate::offline::toGlateCode(side)));
+  names.sort();
+  constexpr int kNamed = 3;
+  const QString summary =
+      names.isEmpty()           ? tr("None downloaded")
+      : names.size() <= kNamed ? tr("%1, %2").arg(QLocale().createSeparatedList(names), size)
+                               : tr("%1 languages, %2").arg(names.size()).arg(size);
   m_settingsWidget->setOfflineSummary(summary);
 }
 
@@ -1437,8 +1371,7 @@ void MainWindow::updateOfflineSummary() {
 void MainWindow::initShell() {
   m_shell = new GlateShell(this, [this]() { return diagnosticsLines(); });
   buildMenus();
-  auto *keys = new QShortcut(QKeySequence(Qt::Key_F1), this);
-  keys->setContext(Qt::ApplicationShortcut);
+  auto *keys = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Slash), this);
   connect(keys, &QShortcut::activated, m_shell, &GlateShell::showShortcuts);
 
   connect(ui->src1, &QTextEdit::textChanged, this, [this]() { updateWelcomeCard(); });
@@ -1494,6 +1427,7 @@ void MainWindow::refreshMark() {
 
 void MainWindow::buildMenus() {
   m_menu = new QMenu(this);
+  m_menu->setObjectName(QStringLiteral("mainMenu"));
   const auto item = [this](QMenu *menu, const char *icon, const QString &name, auto &&run,
                            const QKeySequence &key = {}) {
     QAction *action = tk::ui::addMenuItem(menu, QLatin1String(icon), name, key);
@@ -1516,10 +1450,7 @@ void MainWindow::buildMenus() {
   item(m_menu, "info", tr("About Glate"), [this] { m_shell->showAbout(); });
   item(m_menu, "layout-grid", tr("More apps from Ktechpit"), [this] { m_shell->showMoreApps(); });
   m_menu->addSeparator();
-  item(m_menu, "power", tr("Quit"), [this] {
-         m_forceQuit = true;
-         close();
-       }, QKeySequence(Qt::CTRL | Qt::Key_Q));
+  item(m_menu, "power", tr("Quit"), [this] { quit(); }, QKeySequence(Qt::CTRL | Qt::Key_Q));
 
   // The mark at the top: where translations are made.
   auto *modes = new QMenu(this);
@@ -1543,7 +1474,7 @@ void MainWindow::buildMenus() {
 
 void MainWindow::setOfflineMode(bool on) {
   if (on && m_licenseKnown &&
-      !LicenseService::instance()->checkAccess(tr("Offline translation")))
+      !LicenseService::instance()->checkAccess(LicenseService::Feature::Offline))
     return;
   m_noInternet = false;
   m_settingsWidget->setOfflineModeChecked(on);
@@ -1569,7 +1500,6 @@ void MainWindow::updateWelcomeCard() {
   }
 }
 
-
 // ── Developer aid ───────────────────────────────────────────────────────────
 //
 //   GLATE_DEBUG_WINDOW_SIZE=WxH        size of the main window
@@ -1578,7 +1508,7 @@ void MainWindow::updateWelcomeCard() {
 //   GLATE_DEBUG_OFFLINE=0|1            offline mode on or off for this run
 //   GLATE_DEBUG_OPEN=settings|history|linebyline|offline|share|audio|about|account|
 //                    whatsnew|bugreport|shortcuts|credits|moreapps|helpmenu|
-//                    error|plans
+//                    error|plans|pro|tray; settings-1 to settings-3 open its other pages
 //   GLATE_DEBUG_GRAB=<png>[,<seconds>] saves the opened screen (or the main
 //                                      window) after the delay, then quits
 
@@ -1611,17 +1541,12 @@ void MainWindow::debugRun() {
     QTimer::singleShot(500, this, [this]() { translate_clicked(); });
   }
 
-  QWidget *target = this;
   const QString open = qEnvironmentVariable("GLATE_DEBUG_OPEN");
-  if (open == QStringLiteral("settings"))
-    target = m_settingsWidget;
-  else if (open == QStringLiteral("account"))
-    target = m_accountDialog;
   if (!open.isEmpty()) {
     // After the translation has had time to land.
     QTimer::singleShot(3000, this, [this, open]() {
-      if (open == QStringLiteral("settings"))
-        openSettings();
+      if (open.startsWith(QStringLiteral("settings")))
+        m_settingsWidget->open(this, Settings::Page(open.section('-', 1).toInt()));
       else if (open == QStringLiteral("history"))
         on_history_clicked();
       else if (open == QStringLiteral("linebyline"))
@@ -1635,14 +1560,10 @@ void MainWindow::debugRun() {
       }
       else if (open == QStringLiteral("account"))
         openAccount();
-      else if (open == QStringLiteral("plans")) {
-        // The Plans window opens from Account and runs modally.
-        openAccount();
-        QTimer::singleShot(500, this, [this]() {
-          QMetaObject::invokeMethod(m_accountDialog,
-                                    "on_planCompareButton_clicked");
-        });
-      }
+      else if (open == QStringLiteral("plans"))
+        showSheet(new PlansSheet(m_licenseManager));
+      else if (open == QStringLiteral("pro"))
+        askForPro(LicenseService::Feature::Offline);
       else if (open == QStringLiteral("offline"))
         showOfflineLanguages();
       else if (open == QStringLiteral("whatsnew"))
@@ -1666,12 +1587,7 @@ void MainWindow::debugRun() {
   if (qEnvironmentVariableIsSet("GLATE_DEBUG_GRAB")) {
     const QStringList spec = qEnvironmentVariable("GLATE_DEBUG_GRAB").split(',');
     const int delayMs = spec.size() > 1 ? spec.at(1).toInt() * 1000 : 6000;
-    QTimer::singleShot(delayMs, this, [this, spec, open, target]() {
-      QWidget *shot = target;
-      if (open == QStringLiteral("plans"))
-        shot = QApplication::activeModalWidget();
-      if (shot == nullptr)
-        shot = this;
+    QTimer::singleShot(delayMs, this, [this, spec, open]() {
       if (open == QStringLiteral("helpmenu")) {
         // A popup is its own window: paint the main window with the menu on it.
         QPixmap canvas = grab();
@@ -1682,8 +1598,7 @@ void MainWindow::debugRun() {
         QApplication::quit();
         return;
       }
-      // The top-level window, so a custom title bar comes along.
-      shot->window()->grab().save(spec.first());
+      grab().save(spec.first());
       QApplication::quit();
     });
   }

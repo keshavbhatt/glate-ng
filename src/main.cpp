@@ -6,6 +6,7 @@
 #include <QLocale>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QProcess>
 #include <QSettings>
 #include <QString>
 #include <QTimer>
@@ -159,5 +160,12 @@ int main(int argc, char *argv[]) {
   if (quickTranslate)
     QTimer::singleShot(0, &w, [&w]() { w.quickTranslate(qgetenv("XDG_ACTIVATION_TOKEN")); });
 
-  return a.exec();
+  const int code = a.exec();
+  if (a.property("glate.restart").toBool()) {
+    // The next one must not find this one listening, or it would hand over to it and leave.
+    instanceServer.close();
+    const QString image = qEnvironmentVariable("APPIMAGE");
+    QProcess::startDetached(image.isEmpty() ? QCoreApplication::applicationFilePath() : image, {});
+  }
+  return code;
 }

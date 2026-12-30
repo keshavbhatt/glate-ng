@@ -17,10 +17,10 @@ if(WIN32)
     list(APPEND PLATFORM_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/generated/glate.rc)
 endif()
 
-qt_add_executable(glate
+# Everything but main(), so that the tests can open the real window (tst_guards).
+qt_add_library(glate_app OBJECT
     accountdialog.cpp
     accountdialog.h
-    accountdialog.ui
     audioexportdialog.cpp
     audioexportdialog.h
     licenseservice.cpp
@@ -36,7 +36,6 @@ qt_add_executable(glate
     linebyline.h
     offlinemodelsdialog.cpp
     offlinemodelsdialog.h
-    main.cpp
     mainview.cpp
     mainview.h
     mainwindow.cpp
@@ -59,20 +58,32 @@ qt_add_executable(glate
     ttsdownloader.h
     utils.cpp
     utils.h
+    voices.cpp
+    voices.h
     GlateLicenseConfig.h
-    ${PLATFORM_SOURCES}
     slider.ui
-    textoptionform.ui
-    icons.qrc
-    resources.qrc
-    slides.qrc
     planscomparisiondialog.h planscomparisiondialog.cpp
 )
 
-# The release notes, for What's new (modules/AppShell reads <releases>).
-qt_add_resources(glate "metainfo" PREFIX "/meta" FILES com.ktechpit.glate.metainfo.xml)
+qt_add_executable(glate main.cpp ${PLATFORM_SOURCES})
 
-qt_add_translations(glate TS_FILES
+file(GLOB GLATE_GLYPHS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/glyphs/*.svg")
+set(GLATE_GLYPHS "${GLATE_GLYPHS}" PARENT_SCOPE)
+
+# The pictures, texts and lists the app reads, for the app and for a test that opens its window.
+function(glate_add_resources target)
+    set(dir "${PROJECT_SOURCE_DIR}/src")
+    target_sources(${target} PRIVATE "${dir}/icons.qrc" "${dir}/resources.qrc" "${dir}/slides.qrc")
+    set_target_properties(${target} PROPERTIES AUTORCC ON)
+    # The release notes, for What's new (modules/AppShell reads <releases>).
+    qt_add_resources(${target} "metainfo" PREFIX "/meta" BASE "${dir}"
+        FILES "${dir}/com.ktechpit.glate.metainfo.xml")
+    # Glyphs that ktechpit-style lacks, found under the same names as its own (ADR-015).
+    qt_add_resources(${target} "glyphs" PREFIX "/tk/icons" BASE "${dir}/icons/glyphs" FILES ${ARGN})
+endfunction()
+glate_add_resources(glate ${GLATE_GLYPHS})
+
+qt_add_translations(glate SOURCE_TARGETS glate_app glate TS_FILES
     Locales/Glate_en_IN.ts
     Locales/Glate_de_DE.ts
     Locales/Glate_fr_FR.ts
@@ -80,11 +91,7 @@ qt_add_translations(glate TS_FILES
     Locales/Glate_it_IT.ts
 )
 
-# Glyphs that ktechpit-style lacks, found under the same names as its own (ADR-015).
-file(GLOB GLATE_GLYPHS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/glyphs/*.svg")
-qt_add_resources(glate "glyphs" PREFIX "/tk/icons"
-    BASE "${CMAKE_CURRENT_SOURCE_DIR}/icons/glyphs" FILES ${GLATE_GLYPHS})
-
+glate_set_legacy_warnings(glate_app)
 glate_set_legacy_warnings(glate)
 
 # On Windows: suppress the console window (GUI subsystem)
@@ -92,7 +99,7 @@ if(WIN32)
     set_target_properties(glate PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 
-target_include_directories(glate PRIVATE
+target_include_directories(glate_app PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     # AccountAndLicense module headers (account_license PUBLIC already exposes this,
     # but list explicitly for IDE tooling)
@@ -101,7 +108,7 @@ target_include_directories(glate PRIVATE
     ${CMAKE_SOURCE_DIR}/modules/AppChrome
 )
 
-target_compile_definitions(glate PRIVATE
+target_compile_definitions(glate_app PUBLIC
     QT_DEPRECATED_WARNINGS
     GLATE_APP_VERSION="${GLATE_VERSION}"
     $<$<NOT:$<CONFIG:Debug>>:QT_NO_DEBUG_OUTPUT>
@@ -109,10 +116,11 @@ target_compile_definitions(glate PRIVATE
 
 if(MSVC)
     # Keep source decoding consistent in CI (especially with UTF-8 literals).
-    target_compile_options(glate PRIVATE /utf-8)
+    target_compile_options(glate_app PUBLIC /utf-8)
 endif()
 
-target_link_libraries(glate PRIVATE
+target_link_libraries(glate PRIVATE glate_app)
+target_link_libraries(glate_app PUBLIC
     offline_translation
     app_shell
     global_shortcut

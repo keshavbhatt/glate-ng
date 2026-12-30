@@ -3,219 +3,198 @@
 
 #include "planscomparisiondialog.h"
 
-#include "licenseservice.h"
+#include "AccountLicenseManager.h"
 
-#include <ShellIcons.h>
-#include <ShellStyle.h>
+#include <tk/ui/ui.h>
 
+#include <QDesktopServices>
 #include <QGridLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QVBoxLayout>
+#include <QUrl>
+
+using namespace tk::ui;
+
+void openCheckout(const AccountLicenseManager* manager)
+{
+    QDesktopServices::openUrl(QUrl(manager->config().checkoutUrlTemplate.arg(manager->serial())));
+}
+
+// ---- What Pro adds ----
+
+PlansSheet::PlansSheet(AccountLicenseManager* manager, QWidget* parent)
+    : Sheet(tr("What Pro adds"), parent)
+{
+    setObjectName(QStringLiteral("plansSheet"));
+    setWidthPx(560);
+    body()->addWidget(new Paragraph(tr("Glate stays free for online translation. Pro adds offline "
+                                       "translation and the extras below, with one purchase.")));
+
+    auto* table = new QWidget(this);
+    auto* grid = new QGridLayout(table);
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setHorizontalSpacing(gap::groups());
+    grid->setVerticalSpacing(gap::related());
+    grid->setColumnStretch(0, 1);
+    grid->setColumnMinimumWidth(1, scaled(70));
+    grid->setColumnMinimumWidth(2, scaled(70));
+    grid->addWidget(label(tr("What you get"), Role::Small, Tone::Muted, table), 0, 0);
+    grid->addWidget(label(tr("Free"), Role::Small, Tone::Muted, table), 0, 1, Qt::AlignRight);
+    grid->addWidget(label(tr("Pro"), Role::Small, Tone::Muted, table), 0, 2, Qt::AlignRight);
+
+    const QString yes = QStringLiteral("+");
+    const QString no;
+    const struct
+    {
+        QString name;
+        QString free;
+        QString pro;
+    } kRows[] = {
+        {tr("Online translation, 100+ languages"), yes, yes},
+        {tr("Quick Translate from any app"), yes, yes},
+        {tr("History and line by line"), yes, yes},
+        {tr("Send by email, save as text"), yes, yes},
+        {tr("Read aloud"), tr("%1 a day").arg(LicenseService::kFreeTierDailyTtsLimit), tr("Unlimited")},
+        {tr("Offline translation"), no, yes},
+        {tr("Export as audio"), no, yes},
+        {tr("Create a link"), no, yes},
+    };
+    int line = 1;
+    for (const auto& row : kRows) {
+        grid->addWidget(hairline(table), line++, 0, 1, 3);
+        grid->addWidget(label(row.name, Role::Body, Tone::Text, table), line, 0);
+        int column = 1;
+        for (const QString& value : {row.free, row.pro}) {
+            QWidget* cell = nullptr;
+            if (value == yes) {
+                cell = new Icon(QStringLiteral("check"), Tone::Text, 16, table);
+                cell->setToolTip(tr("Included"));
+                cell->setAccessibleName(tr("Included"));
+            } else {
+                cell = label(value.isEmpty() ? QStringLiteral("-") : value, Role::Body,
+                             value.isEmpty() ? Tone::Muted : Tone::Text, table);
+                if (value.isEmpty()) {
+                    cell->setToolTip(tr("Not included"));
+                    cell->setAccessibleName(tr("Not included"));
+                }
+            }
+            grid->addWidget(cell, line, column++, Qt::AlignRight | Qt::AlignVCenter);
+        }
+        ++line;
+    }
+    body()->addWidget(table);
+
+    const FootButtons foot = setFoot(tr("Choose a plan"));
+    setButtonIcon(foot.primary, QStringLiteral("external-link"));
+    foot.cancel->setText(tr("Close"));
+    connect(foot.primary, &QPushButton::clicked, this, [manager] { openCheckout(manager); });
+}
+
+// ---- The question ----
 
 namespace {
 
-namespace icons = glate::shell::icons;
-
-constexpr int kColumns = 3; // Free, Evaluation, Pro
-constexpr int kGlyph = 18;
-
-// What one plan gives for a feature: a tick, a dash or a short text.
-struct Cell {
-  bool yes = false;
-  QString text;
+struct Words
+{
+    QString title;
+    QString text;
 };
 
-struct Feature {
-  QString name;
-  QString detail;
-  Cell cells[kColumns];
-};
-
-QString rgba(QColor color, int alpha) {
-  color.setAlpha(alpha);
-  return QStringLiteral("rgba(%1, %2, %3, %4)")
-      .arg(color.red())
-      .arg(color.green())
-      .arg(color.blue())
-      .arg(alpha);
+Words wordsFor(LicenseService::Feature feature)
+{
+    using Feature = LicenseService::Feature;
+    switch (feature) {
+    case Feature::Offline:
+        return {ProQuestion::tr("Translate offline with Pro"),
+                ProQuestion::tr("Pro translates on this computer, without internet, also while Google "
+                                "limits requests.")};
+    case Feature::Audio:
+        return {ProQuestion::tr("Export as audio with Pro"),
+                ProQuestion::tr("Pro saves the text read aloud as an MP3, WAV, FLAC or M4A file.")};
+    case Feature::Link:
+        return {ProQuestion::tr("Create a link with Pro"),
+                ProQuestion::tr("Pro puts the text on the web and gives you a link to send.")};
+    case Feature::ReadAloud:
+        break;
+    }
+    return {ProQuestion::tr("Read more aloud with Pro"),
+            ProQuestion::tr("Free reads %1 texts a day, and today's %1 are used. Pro reads as many as "
+                            "you like.")
+                .arg(LicenseService::kFreeTierDailyTtsLimit)};
 }
 
 } // namespace
 
-PlansComparisionDialog::PlansComparisionDialog(Plan plan, int evaluationDaysLeft,
-                                               QWidget *parent)
-    : QDialog(parent) {
-  setModal(true);
-  QBoxLayout *body = glate::shell::setUpDialog(this, tr("Glate | Plans"));
-  body->setSpacing(10);
-
-  auto *title = new QLabel(tr("Compare plans"), this);
-  glate::shell::setRelativeFont(title, 1.15, true);
-  auto *intro = new QLabel(tr("Glate stays free for online translation. Pro adds "
-                              "offline translation and the extras below, with "
-                              "one purchase."),
-                           this);
-  intro->setWordWrap(true);
-  glate::shell::setRelativeFont(intro, 0.92);
-  glate::shell::makeMuted(intro);
-  body->addWidget(title);
-  body->addWidget(intro);
-
-  const int mine = static_cast<int>(plan);
-  const bool dark = palette().color(QPalette::Window).lightness() < 128;
-  const QColor accent = icons::color(icons::Tone::Accent, this);
-  const QColor muted = glate::shell::mutedColor(this);
-
-  auto *table = new QWidget(this);
-  table->setObjectName(QStringLiteral("plansTable"));
-  table->setStyleSheet(
-      QStringLiteral(
-          "#plansTable { background: transparent; }"
-          "#planCell { background: transparent; border-top: 1px solid %1; }"
-          "#planCell[head=\"true\"] { border-top: none; }"
-          "#planCell[mine=\"true\"] { background: %2; }"
-          "#planCell[mine=\"true\"][head=\"true\"] {"
-          " border-top-left-radius: 10px; border-top-right-radius: 10px; }"
-          "#planCell[mine=\"true\"][last=\"true\"] {"
-          " border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }"
-          "#planCell QLabel { background: transparent; }"
-          "#planCell QLabel#planBadge { background: %3; color: %4; border-radius: 6px;"
-          " padding: 1px 7px; }")
-          .arg(glate::shell::borderColor().name(),
-               rgba(palette().color(QPalette::Highlight), dark ? 55 : 32),
-               palette().color(QPalette::Highlight).name(),
-               palette().color(QPalette::HighlightedText).name()));
-  auto *grid = new QGridLayout(table);
-  grid->setContentsMargins(0, 0, 0, 0);
-  grid->setHorizontalSpacing(0);
-  grid->setVerticalSpacing(0);
-  grid->setColumnStretch(0, 16);
-  // Wide enough that the feature names stay on one line.
-  grid->setColumnMinimumWidth(0, 250);
-  for (int c = 1; c <= kColumns; ++c)
-    grid->setColumnStretch(c, 10);
-
-  const auto cell = [table](int column, bool head, bool mineColumn, bool last) {
-    auto *widget = new QWidget(table);
-    widget->setObjectName(QStringLiteral("planCell"));
-    widget->setAttribute(Qt::WA_StyledBackground);
-    widget->setProperty("head", head);
-    widget->setProperty("mine", mineColumn);
-    widget->setProperty("last", last);
-    auto *layout = new QVBoxLayout(widget);
-    layout->setContentsMargins(10, head ? 12 : 9, 10, head ? 10 : 9);
-    layout->setSpacing(2);
-    layout->setAlignment(column == 0 ? Qt::AlignLeft | Qt::AlignVCenter
-                                     : Qt::AlignCenter);
-    return widget;
-  };
-
-  // Header: each plan, how long it lasts, the user's plan badged.
-  const QString names[kColumns] = {tr("Free"), tr("Evaluation"), tr("Pro")};
-  const QString lasts[kColumns] = {
-      tr("Always"),
-      evaluationDaysLeft >= 0 && plan == Plan::Evaluation
-          ? tr("15 days, %n left", nullptr, evaluationDaysLeft)
-          : tr("15 days"),
-      tr("One-time purchase,\nlifetime updates")};
-  grid->addWidget(cell(0, true, false, false), 0, 0);
-  for (int c = 0; c < kColumns; ++c) {
-    QWidget *head = cell(c + 1, true, c == mine, false);
-    if (c == mine) {
-      auto *badge = new QLabel(tr("YOUR PLAN"), head);
-      badge->setObjectName(QStringLiteral("planBadge"));
-      glate::shell::setRelativeFont(badge, 0.75, true);
-      head->layout()->addWidget(badge);
-      head->layout()->setAlignment(badge, Qt::AlignHCenter);
+QString ProQuestion::freeWay(LicenseService::Feature feature)
+{
+    switch (feature) {
+    case LicenseService::Feature::Offline:
+        return tr("Translate online");
+    case LicenseService::Feature::Audio:
+        return tr("Save as text");
+    case LicenseService::Feature::Link:
+    case LicenseService::Feature::ReadAloud:
+        break;
     }
-    auto *name = new QLabel(names[c], head);
-    glate::shell::setRelativeFont(name, 1.05, true);
-    name->setAlignment(Qt::AlignCenter);
-    auto *span = new QLabel(lasts[c], head);
-    span->setAlignment(Qt::AlignCenter);
-    glate::shell::setRelativeFont(span, 0.88);
-    glate::shell::makeMuted(span);
-    head->layout()->addWidget(name);
-    head->layout()->addWidget(span);
-    grid->addWidget(head, 0, c + 1);
-  }
+    return {};
+}
 
-  // What the app unlocks today (LicenseService and its callers).
-  const Cell yes{true, {}};
-  const Cell no{false, {}};
-  const QString unlimited = tr("Unlimited");
-  const QList<Feature> features = {
-      {tr("Online translation"), tr("Google Translate, 100+ languages"),
-       {yes, yes, yes}},
-      {tr("Quick Translate from any app"), {}, {yes, yes, yes}},
-      {tr("History and line by line"), {}, {yes, yes, yes}},
-      {tr("Share by email, save as text"), {}, {yes, yes, yes}},
-      {tr("Read aloud"),
-       {},
-       {{false, tr("%1 a day").arg(LicenseService::kFreeTierDailyTtsLimit)},
-        {false, unlimited},
-        {false, unlimited}}},
-      {tr("Offline translation"),
-       tr("On this computer, also when Google limits requests"),
-       {no, yes, yes}},
-      {tr("Export as audio (MP3)"), {}, {no, yes, yes}},
-      {tr("Share links"), {}, {no, yes, yes}},
-      {tr("Future Pro features"), {}, {no, yes, yes}},
-  };
+ProQuestion::ProQuestion(LicenseService::Feature feature, AccountLicenseManager* manager, QWidget* parent)
+    : Sheet(wordsFor(feature).title, parent)
+    , m_manager(manager)
+{
+    setObjectName(QStringLiteral("proQuestion"));
+    setWidthPx(480);
+    body()->addWidget(new Paragraph(wordsFor(feature).text));
+    auto* more = new Paragraph;
+    setRole(more, Role::Small);
+    setTone(more, Tone::Muted);
+    more->setRichParagraph(
+        tr("Online translation, Quick Translate, history and line by line stay free. %1. Bought "
+           "already? %2.")
+            .arg(inlineLink(QStringLiteral("plans"), tr("What Pro adds")),
+                 inlineLink(QStringLiteral("check"), tr("Check again"))));
+    connect(more, &QLabel::linkActivated, this, [this](const QString& href) {
+        if (href == QLatin1String("plans")) {
+            (new PlansSheet(m_manager))->openOver(this);
+        } else {
+            checkAgain();
+        }
+    });
+    body()->addWidget(more);
 
-  for (int r = 0; r < features.size(); ++r) {
-    const Feature &feature = features.at(r);
-    const int row = r + 1;
-    const bool last = r == features.size() - 1;
-    QWidget *label = cell(0, false, false, last);
-    auto *name = new QLabel(feature.name, label);
-    label->layout()->addWidget(name);
-    if (!feature.detail.isEmpty()) {
-      auto *detail = new QLabel(feature.detail, label);
-      glate::shell::setRelativeFont(detail, 0.88);
-      glate::shell::makeMuted(detail);
-      label->layout()->addWidget(detail);
+    const FootButtons foot = setFoot(tr("Choose a plan"));
+    setButtonIcon(foot.primary, QStringLiteral("external-link"));
+    connect(foot.primary, &QPushButton::clicked, this, [this] { openCheckout(m_manager); });
+    if (const QString words = freeWay(feature); !words.isEmpty()) {
+        QPushButton* way = button(words);
+        connect(way, &QPushButton::clicked, this, [this] {
+            finish(true);
+            emit freeWayChosen();
+        });
+        addFootLead(way);
     }
-    grid->addWidget(label, row, 0);
 
-    for (int c = 0; c < kColumns; ++c) {
-      const Cell &value = feature.cells[c];
-      QWidget *box = cell(c + 1, false, c == mine, last);
-      auto *content = new QLabel(box);
-      content->setAlignment(Qt::AlignCenter);
-      if (!value.text.isEmpty()) {
-        content->setText(value.text);
-        if (c == 0)
-          glate::shell::makeMuted(content);
-      } else {
-        QColor faded = muted;
-        faded.setAlphaF(0.6F);
-        content->setPixmap(icons::pixmap(value.yes ? QStringLiteral("check")
-                                                   : QStringLiteral("minus"),
-                                         value.yes ? accent : faded, kGlyph,
-                                         devicePixelRatioF()));
-        content->setAccessibleName(value.yes ? tr("Included")
-                                             : tr("Not included"));
-      }
-      box->layout()->addWidget(content);
-      grid->addWidget(box, row, c + 1);
-    }
-  }
-  body->addWidget(table);
+    connect(m_manager, &AccountLicenseManager::licenseStatusUpdated, this,
+            [this](const AccountLicenseManager::LicenseStatus& status) {
+                if (status.hasPaidAccess) {
+                    QWidget* host = window();
+                    finish(true);
+                    showToast(host, tr("Pro is on. Thank you."));
+                } else if (m_checking) {
+                    m_checking = false;
+                    setFootLine(status.fromNetworkError ? State::Error : State::Note,
+                                status.fromNetworkError ? tr("Could not reach Ktechpit.")
+                                                        : tr("No purchase found."));
+                }
+            });
+}
 
-  QBoxLayout *footer = glate::shell::addFooter(this);
-  footer->addStretch(1);
-  QPushButton *close = glate::shell::addCloseButton(this, footer);
-  if (plan != Plan::Pro) {
-    auto *getPro = new QPushButton(tr("Get Pro"), this);
-    getPro->setProperty("accent", true);
-    getPro->setDefault(true);
-    icons::bind(getPro, QStringLiteral("star"), icons::Tone::OnAccent);
-    connect(getPro, &QPushButton::clicked, this, &QDialog::accept);
-    footer->addWidget(getPro);
-    close->setDefault(false);
-    close->setProperty("accent", false);
-  }
-  glate::shell::fitToContent(this, 640);
+void ProQuestion::checkAgain()
+{
+    if (m_checking)
+        return;
+    m_checking = true;
+    setFootLine(State::Busy, tr("Checking..."));
+    m_manager->checkPurchase(m_manager->serial(), /*force=*/true);
 }

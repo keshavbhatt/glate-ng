@@ -1,0 +1,495 @@
+// The design system's guards over the main window and every sheet, in both themes, at larger text
+// and in a small window: no dead button, no unnamed field, no clipped text, no overlap, no dialog
+// window and no scroll bar that stops short. With GLATE_GRAB_DIR set, every state is saved as a
+// picture too, to be put beside its mock.
+
+#include "ModelManager.h"
+#include "ModelStore.h"
+#include "accountdialog.h"
+#include "audioexportdialog.h"
+#include "glateshell.h"
+#include "history.h"
+#include "historysheet.h"
+#include "licenseservice.h"
+#include "linebyline.h"
+#include "mainview.h"
+#include "mainwindow.h"
+#include "offlinemodelsdialog.h"
+#include "planscomparisiondialog.h"
+#include "settings.h"
+#include "sharewidget.h"
+#include "systemtraymanager.h"
+#include "test_catalog.h"
+#include "theme.h"
+#include "voices.h"
+
+#include <QApplication>
+#include <QComboBox>
+#include <QDir>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListView>
+#include <QMenu>
+#include <QNetworkProxy>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTextEdit>
+
+#include <AppCatalog.h>
+#include <memory>
+#include <tk/ui/testing.h>
+#include <tk/ui/ui.h>
+
+using namespace glate::test;
+using Status = AccountLicenseManager::LicenseStatus;
+
+namespace {
+
+struct Look
+{
+    const char* name;
+    tk::ui::Theme theme;
+    qreal text;
+    QSize window;
+};
+constexpr Look kLooks[] = {
+    {.name = "light", .theme = tk::ui::Theme::Light, .text = 1.0, .window = {1024, 640}},
+    {.name = "dark", .theme = tk::ui::Theme::Dark, .text = 1.0, .window = {1024, 640}},
+    {.name = "large", .theme = tk::ui::Theme::Light, .text = 1.25, .window = {1024, 640}},
+    {.name = "largest", .theme = tk::ui::Theme::Dark, .text = 1.5, .window = {1024, 640}},
+    {.name = "small", .theme = tk::ui::Theme::Light, .text = 1.0, .window = {720, 460}},
+    {.name = "wide", .theme = tk::ui::Theme::Dark, .text = 1.1, .window = {1920, 1040}},
+};
+
+const auto kSource =
+    QStringLiteral("The museum opens at nine.\nTickets are sold at the entrance.\n\nThe last guided tour "
+                   "starts at four in the afternoon and takes about an hour.");
+const auto kResult =
+    QStringLiteral("Le musée ouvre à neuf heures.\nLes billets sont vendus à l'entrée.\n\nLa "
+                   "dernière visite guidée commence à 16 heures et dure environ une heure.");
+
+QHash<QString, QString> names()
+{
+    return {{QStringLiteral("ar"), QStringLiteral("Arabic")},
+            {QStringLiteral("bn"), QStringLiteral("Bengali")},
+            {QStringLiteral("fr"), QStringLiteral("French")},
+            {QStringLiteral("de"), QStringLiteral("German")},
+            {QStringLiteral("it"), QStringLiteral("Italian")},
+            {QStringLiteral("pl"), QStringLiteral("Polish")},
+            {QStringLiteral("pt"), QStringLiteral("Portuguese (Portugal, Brazil)")},
+            {QStringLiteral("es"), QStringLiteral("Spanish")},
+            {QStringLiteral("zh-CN"), QStringLiteral("Chinese (Simplified)")}};
+}
+
+} // namespace
+
+class TestGuards : public QObject
+{
+    Q_OBJECT
+
+private:
+    QTemporaryDir m_dir;
+    std::unique_ptr<MainWindow> m_window;
+    QString m_where; // the look being walked
+    QStringList m_faults;
+
+    void check(QWidget* root, const QString& what)
+    {
+        QTest::qWait(40);
+        // A row replaced a moment ago is placed by the next layout: measure what stays.
+        for (int pass = 0; pass < 3; ++pass) {
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+        }
+        for (const QString& fault : tk::ui::testing::allFaults(root)) {
+            m_faults << QStringLiteral("%1, %2: %3").arg(m_where, what, fault);
+        }
+        for (const QScrollArea* area : root->findChildren<QScrollArea*>()) {
+            const QWidget* body = area->widget();
+            if (area->isVisible() && body != nullptr && body->width() > area->viewport()->width() &&
+                !area->horizontalScrollBar()->isVisible()) {
+                m_faults << QStringLiteral("%1, %2: the right side is cut off").arg(m_where, what);
+            }
+        }
+        const QString dir = qEnvironmentVariable("GLATE_GRAB_DIR");
+        if (!dir.isEmpty()) {
+            QDir().mkpath(dir);
+            root->grab().save(dir + u'/' + what + u'-' + m_where + QStringLiteral(".png"));
+        }
+    }
+
+    tk::ui::Sheet* openSheet()
+    {
+        for (auto* sheet : m_window->findChildren<tk::ui::Sheet*>()) {
+            if (sheet->isOpen() && sheet->isVisible()) {
+                return sheet;
+            }
+        }
+        return nullptr;
+    }
+
+    void closeSheets()
+    {
+        while (tk::ui::Sheet* sheet = openSheet()) {
+            sheet->finish(false);
+            QTest::qWait(1);
+        }
+    }
+
+    void checkSheet(const QString& what)
+    {
+        QVERIFY2(openSheet() != nullptr, qPrintable(what));
+        check(m_window.get(), what);
+        closeSheets();
+    }
+
+    void open(tk::ui::Sheet* sheet, const QString& what)
+    {
+        sheet->open(m_window.get());
+        checkSheet(what);
+    }
+
+    QAction* menuItem(const QString& name) const
+    {
+        for (QAction* action : m_window->actions()) {
+            if (action->text().startsWith(name)) {
+                return action;
+            }
+        }
+        return nullptr;
+    }
+
+    static History* fill(QObject* parent, int count)
+    {
+        auto* history = new History(parent);
+        history->clear();
+        for (int i = 0; i < count; ++i) {
+            HistoryRecord record;
+            record.id = QStringLiteral("r%1").arg(i);
+            record.from = QStringLiteral("English");
+            record.to =
+                i % 3 == 0 ? QStringLiteral("Portuguese (Portugal, Brazil)") : QStringLiteral("French");
+            record.src1 = i % 2 == 0 ? kSource : QStringLiteral("Where can I leave my luggage?");
+            record.src2 = i % 2 == 0 ? kResult : QStringLiteral("Où puis-je laisser mes bagages ?");
+            record.when = QDateTime::currentDateTime().addSecs(-3600LL * 9 * i);
+            record.offline = i % 4 == 0;
+            history->restore(record);
+        }
+        return history;
+    }
+
+    QUrl publish()
+    {
+        const QString served = m_dir.filePath(QStringLiteral("served"));
+        QDir().mkpath(served);
+        QJsonArray models;
+        const QByteArray content(300000, 'x');
+        const QStringList codes = names().keys();
+        for (const QString& code : codes) {
+            const QString side = code == QStringLiteral("zh-CN") ? QStringLiteral("zh") : code;
+            for (const auto& [from, to] :
+                 {std::pair{side, QStringLiteral("en")}, std::pair{QStringLiteral("en"), side}}) {
+                QJsonArray files;
+                for (const char* kind : {"model", "lex", "vocab"}) {
+                    const QString name = QStringLiteral("%1.%2%3.bin").arg(QLatin1String(kind), from, to);
+                    files.append(fileJson(QString::fromLatin1(kind), name, content));
+                    QFile file(QDir(served).filePath(QStringLiteral("x-") + name));
+                    // Polish is listed but not there: its download fails.
+                    if (code != QStringLiteral("pl") && file.open(QIODevice::WriteOnly)) {
+                        file.write(content);
+                    }
+                }
+                models.append(entryJson(from, to, QStringLiteral("1.0"), files));
+            }
+        }
+        QFile catalog(QDir(served).filePath(QStringLiteral("catalog.json")));
+        if (catalog.open(QIODevice::WriteOnly)) {
+            catalog.write(catalogJson(models, QUrl::fromLocalFile(served + u'/').toString()));
+        }
+        return QUrl::fromLocalFile(catalog.fileName());
+    }
+
+    void mainWindow()
+    {
+        auto* view = m_window->findChild<MainView*>();
+        check(m_window.get(), QStringLiteral("main-first"));
+        view->src1->setPlainText(kSource);
+        view->clearState();
+        view->src2->setPlainText(kResult);
+        check(m_window.get(), QStringLiteral("main-result"));
+        view->setCaption(
+            QStringLiteral("Google is limiting requests, so this was translated on this computer"));
+        view->showNote(
+            tk::ui::State::Warning,
+            QStringLiteral("Glate translates 5,000 characters at a time. The last 214 were left out."),
+            QStringLiteral("Put the rest in next"), [] {});
+        check(m_window.get(), QStringLiteral("main-note"));
+        view->clearNote();
+        view->setCaption({});
+        auto* menu = m_window->findChild<QMenu*>(QStringLiteral("mainMenu"));
+        QVERIFY(menu != nullptr);
+        check(menu, QStringLiteral("menu-main"));
+        const SystemTrayManager* tray = m_window->findChild<SystemTrayManager*>();
+        check(tray->menu(), QStringLiteral("menu-tray"));
+    }
+
+    void settings()
+    {
+        auto* settings = m_window->findChild<Settings*>();
+        glate::voices::setVoice(QStringLiteral("pt"), QStringLiteral("pt-BR/female"));
+        glate::voices::setVoice(QStringLiteral("pl"), QStringLiteral("male"));
+        for (const auto& [page, name] : {std::pair{Settings::Translation, "settings-translation"},
+                                         std::pair{Settings::QuickTranslate, "settings-quick"},
+                                         std::pair{Settings::Appearance, "settings-appearance"},
+                                         std::pair{Settings::General, "settings-general"}}) {
+            settings->open(m_window.get(), page);
+            checkSheet(QString::fromLatin1(name));
+        }
+        glate::voices::clearVoice(QStringLiteral("pt"));
+        glate::voices::clearVoice(QStringLiteral("pl"));
+    }
+
+    void shell()
+    {
+        for (const char* name : {"Keyboard shortcuts", "What's new", "Report a problem", "About Glate",
+                                 "More apps from Ktechpit", "Account"}) {
+            QAction* item = menuItem(QString::fromLatin1(name));
+            QVERIFY2(item != nullptr, name);
+            item->trigger();
+            checkSheet(QString::fromLatin1(name).toLower().replace(u' ', u'-').remove(u'\''));
+        }
+    }
+
+    void lists()
+    {
+        QObject keep;
+        open(new HistorySheet(fill(&keep, 40)), QStringLiteral("history"));
+        auto* searched = new HistorySheet(fill(&keep, 40));
+        searched->searchField()->setText(QStringLiteral("luggage"));
+        open(searched, QStringLiteral("history-search"));
+        auto* nothing = new HistorySheet(fill(&keep, 40));
+        nothing->searchField()->setText(QStringLiteral("gepack x"));
+        open(nothing, QStringLiteral("history-none"));
+        open(new HistorySheet(fill(&keep, 0)), QStringLiteral("history-empty"));
+
+        const QStringList from = kSource.split(u'\n');
+        const QStringList to = kResult.split(u'\n');
+        QList<QStringList> lines;
+        for (int i = 0; i < from.size(); ++i) {
+            lines.append({to.at(i), from.at(i)});
+        }
+        open(new LineByLine(lines, QStringLiteral("English"), QStringLiteral("French")),
+             QStringLiteral("line-by-line"));
+        open(new Share(kResult, QStringLiteral("fr")), QStringLiteral("share"));
+        auto* audio = new AudioExportDialog(kResult, QStringLiteral("pt"));
+        audio->open(m_window.get());
+        check(m_window.get(), QStringLiteral("audio"));
+        audio->findChild<tk::ui::Switch*>()->setChecked(true);
+        checkSheet(QStringLiteral("audio-echo"));
+    }
+
+    void languages()
+    {
+        using namespace glate::offline;
+        QDir(m_dir.filePath(QStringLiteral("models"))).removeRecursively();
+        ModelStore store(m_dir.filePath(QStringLiteral("models")));
+        ModelManager manager(&store, publish());
+        auto* sheet = new OfflineModelsDialog(&manager, &store, names());
+        sheet->open(m_window.get());
+        QTRY_VERIFY(manager.catalog().has_value());
+        check(m_window.get(), QStringLiteral("languages-first"));
+        sheet->downloadLanguages({QStringLiteral("fr"), QStringLiteral("de"), QStringLiteral("pl")});
+        check(m_window.get(), QStringLiteral("languages-downloading"));
+        QTRY_VERIFY(store.installed().size() == 4);
+        QTRY_VERIFY(m_window->findChildren<QPushButton*>(QStringLiteral("action")).size() >= 9);
+        check(m_window.get(), QStringLiteral("languages-done"));
+        sheet->findChild<QLineEdit*>()->setText(QStringLiteral("zz"));
+        checkSheet(QStringLiteral("languages-none"));
+
+        ModelStore empty(m_dir.filePath(QStringLiteral("none")));
+        ModelManager lost(&empty, QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("none.json"))));
+        QSignalSpy failed(&lost, &ModelManager::catalogFailed);
+        (new OfflineModelsDialog(&lost, &empty, names()))->open(m_window.get());
+        QTRY_VERIFY(!failed.isEmpty());
+        checkSheet(QStringLiteral("languages-failed"));
+    }
+
+    void pro()
+    {
+        auto* manager = m_window->findChild<AccountLicenseManager*>();
+        using Feature = LicenseService::Feature;
+        for (const auto& [feature, name] :
+             {std::pair{Feature::Offline, "pro-offline"}, std::pair{Feature::Audio, "pro-audio"},
+              std::pair{Feature::Link, "pro-link"}, std::pair{Feature::ReadAloud, "pro-read"}}) {
+            open(new ProQuestion(feature, manager), QString::fromLatin1(name));
+        }
+        open(new PlansSheet(manager), QStringLiteral("plans"));
+
+        Status trial;
+        trial.evaluationActive = true;
+        trial.evaluationDaysRemaining = 12;
+        trial.evaluationEndTimestamp = QDateTime::currentDateTime().addDays(12).toSecsSinceEpoch();
+        Status lifetime;
+        lifetime.active = true;
+        lifetime.licenseType = QStringLiteral("lifetime");
+        Status failed = lifetime;
+        failed.fromNetworkError = true;
+        Status until = lifetime;
+        until.licenseType = QStringLiteral("yearly");
+        until.expiryTimestamp = QDateTime::currentDateTime().addDays(200).toSecsSinceEpoch();
+        for (const auto& [status, name] :
+             {std::pair{Status{}, "account-free"}, std::pair{trial, "account-trial"},
+              std::pair{lifetime, "account-forever"}, std::pair{until, "account-until"},
+              std::pair{failed, "account-failed"}}) {
+            open(new AccountSheet(manager, status), QString::fromLatin1(name));
+        }
+    }
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        // A home of its own: the looks run side by side.
+        for (const char* place : {"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"}) {
+            qputenv(place, m_dir.filePath(QString::fromLatin1(place)).toLocal8Bit());
+        }
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope,
+                           m_dir.filePath(QStringLiteral("XDG_CONFIG_HOME")));
+        QCoreApplication::setOrganizationName(QStringLiteral("glate-test"));
+        QCoreApplication::setApplicationName(QStringLiteral("Glate"));
+        QCoreApplication::setApplicationVersion(QStringLiteral(GLATE_VERSION));
+        QApplication::setQuitOnLastWindowClosed(false);
+        // Nothing here may reach the internet.
+        QNetworkProxy::setApplicationProxy({QNetworkProxy::HttpProxy, QStringLiteral("127.0.0.1"), 9});
+        ktechpit::CatalogConfig config;
+        config.hostAppId = QStringLiteral("glate");
+        config.refreshDelayMs = 3600 * 1000;
+        ktechpit::AppCatalog::init(config);
+        glate::applyTheme(*qApp);
+        tk::ui::setAnimationsOff(true); // pictures of sheets that have opened
+    }
+
+    void guards_data()
+    {
+        QTest::addColumn<int>("look");
+        for (int i = 0; i < int(std::size(kLooks)); ++i) {
+            QTest::newRow(kLooks[i].name) << i;
+        }
+    }
+
+    void guards()
+    {
+        QFETCH(int, look);
+        const Look& now = kLooks[look];
+        m_where = QString::fromLatin1(now.name);
+        m_faults.clear();
+        tk::ui::setTheme(now.theme);
+        tk::ui::setTextSize(now.text);
+        QSettings().setValue(QStringLiteral("shell/whatsNewSeenVersion"), QStringLiteral(GLATE_VERSION));
+        m_window = std::make_unique<MainWindow>();
+        m_window->resize(now.window);
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        closeSheets();
+
+        mainWindow();
+        settings();
+        shell();
+        lists();
+        languages();
+        pro();
+        m_window.reset();
+        m_faults.removeDuplicates();
+        QVERIFY2(m_faults.isEmpty(), qPrintable(u'\n' + m_faults.join(u'\n')));
+    }
+
+    // The old list of voices named a language by its place.
+    void anOldVoiceIsKept()
+    {
+        using namespace glate;
+        QSettings settings;
+        const int polish = int(voices::languages().indexOf(QStringLiteral("pl")));
+        QVERIFY(polish > 0);
+        settings.setValue(QStringLiteral("voiceGender"), 2 + 2 * polish + 1);
+        voices::migrate();
+        QCOMPARE(voices::voiceFor(QStringLiteral("pl")).gender, QStringLiteral("male"));
+        QCOMPARE(voices::voiceFor(QStringLiteral("fr")).gender, QStringLiteral("female"));
+        QVERIFY(!QSettings().contains(QStringLiteral("voiceGender")));
+        voices::clearVoice(QStringLiteral("pl"));
+        QCOMPARE(voices::voiceFor(QStringLiteral("pl")).gender, QStringLiteral("female"));
+        voices::setVoice(QStringLiteral("pt"), QStringLiteral("pt-BR/male"));
+        QCOMPARE(voices::voiceFor(QStringLiteral("pt")).accent, QStringLiteral("pt-BR"));
+        voices::clearVoice(QStringLiteral("pt"));
+    }
+
+    // Pressing a row's button replaces the row: Tab goes on from the same place.
+    void theKeyboardStaysOnItsRow()
+    {
+        using namespace glate::offline;
+        ModelStore store(m_dir.filePath(QStringLiteral("models")));
+        ModelManager manager(&store, publish());
+        QWidget window;
+        window.resize(900, 640);
+        window.show();
+        window.activateWindow();
+        auto* sheet = new OfflineModelsDialog(&manager, &store, names());
+        sheet->open(&window);
+        const auto action = [sheet](const char* code) -> QPushButton* {
+            for (auto* row :
+                 sheet->findChildren<QWidget*>(QStringLiteral("language_") + QLatin1String(code))) {
+                if (!row->isHidden()) {
+                    return row->findChild<QPushButton*>(QStringLiteral("action"));
+                }
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(action("fr") != nullptr);
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        action("fr")->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(action("fr"), Qt::Key_Space);
+        QTRY_COMPARE(store.installed().size(), 2);
+        QTRY_COMPARE(action("fr")->text(), QStringLiteral("Remove"));
+        QCOMPARE(QApplication::focusWidget(), action("fr"));
+        QTest::keyClick(action("fr"), Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), action("de"));
+    }
+
+    // A removed translation comes back in its place.
+    void historyTakesBackWhatWasRemoved()
+    {
+        QObject keep;
+        History* history = fill(&keep, 5);
+        const HistoryRecord third = history->records().at(2);
+        QVERIFY(history->remove(third.id));
+        QCOMPARE(history->records().size(), 4);
+        history->restore(third);
+        history->loadHistory(); // from the files
+        QCOMPARE(history->records().size(), 5);
+        QCOMPARE(history->records().at(2).id, third.id);
+        QCOMPARE(history->records().at(2).src2, third.src2);
+        QVERIFY(history->clear());
+        QVERIFY(history->records().isEmpty());
+    }
+
+    void ffmpegGetsOneChain()
+    {
+        AudioOptions options;
+        options.speed = 1.5;
+        options.fadeOut = 2;
+        const QStringList args = ffmpegArguments({QStringLiteral("a.mp3"), QStringLiteral("b.mp3")}, options,
+                                                 QStringLiteral("out.mp3"));
+        QCOMPARE(args.at(args.indexOf(QStringLiteral("-filter_complex")) + 1),
+                 QStringLiteral("[0:a][1:a]concat=n=2:v=0:a=1,atempo=1.50,areverse,afade=t=in:st=0:d=2.00,"
+                                "areverse[out]"));
+        QVERIFY(args.contains(QStringLiteral("192k")));
+        options.bitrate = 0;
+        QVERIFY(!ffmpegArguments({QStringLiteral("a.mp3")}, options, QStringLiteral("o.wav"))
+                     .contains(QStringLiteral("-b:a")));
+    }
+};
+
+QTEST_MAIN(TestGuards)
+#include "tst_guards.moc"

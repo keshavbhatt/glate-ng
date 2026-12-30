@@ -1,533 +1,446 @@
 #include "settings.h"
 
+#include "TranslationEngine.h"
 #include "licenseservice.h"
-#include "utils.h"
+#include "voices.h"
 
-#include <tk/ui/style.h>
-#include <ShellStyle.h>
+#include <tk/ui/ui.h>
+
 #include <WindowChrome.h>
 
 #include <QApplication>
-#include <QButtonGroup>
-#include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
-#include <QCoreApplication>
-#include <QEvent>
-#include <QFrame>
-#include <QHBoxLayout>
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
-#include <QProcess>
+#include <QMenu>
 #include <QPushButton>
-#include <QScrollArea>
-#include <QShortcut>
 #include <QSignalBlocker>
-#include <QStyle>
-#include <QSystemTrayIcon>
+#include <QToolButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
+using glate::shortcut::GlobalShortcut;
+using namespace tk::ui;
+namespace voices = glate::voices;
+
 namespace {
-// Fusion 2 is the only theme; main.cpp moves the old appearance/mode here.
-constexpr auto kKeyMode = "theme/mode";        // system | light | dark
+
 constexpr auto kKeyCsd = "appearance/csd";     // bool
 constexpr auto kKeyUiLanguage = "ui_language"; // system | locale code
+constexpr auto kKeyQuick = "quicktrans";
+constexpr auto kKeyQuickKeys = "quicktrans_shortcut";
+constexpr auto kKeyTray = "closeToTray";
 
-const QStringList kModes = {QStringLiteral("system"), QStringLiteral("light"),
-                            QStringLiteral("dark")};
-
-bool isDark(const QWidget *widget) {
-  return widget->palette().color(QPalette::Window).lightness() < 128;
-}
-} // namespace
-
-Settings::Settings(QWidget *parent, glate::shortcut::GlobalShortcut *shortcut)
-    : QWidget(parent), m_shortcut(shortcut) {
-  setWindowTitle(tr("Glate | Settings"));
-  setMinimumWidth(460);
-  resize(540, 660);
-  auto *esc = new QShortcut(Qt::Key_Escape, this);
-  connect(esc, &QShortcut::activated, this, [this] { close(); });
-
-  // The page scrolls when the window is shorter than it.
-  auto *scroll = new QScrollArea(this);
-  scroll->setFrameShape(QFrame::NoFrame);
-  scroll->setWidgetResizable(true);
-  scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-  auto *pageWidget = new QWidget(scroll);
-  pageWidget->setObjectName(QStringLiteral("settingsPage"));
-  auto *page = new QVBoxLayout(pageWidget);
-  page->setContentsMargins(20, 16, 20, 20);
-  page->setSpacing(6);
-  buildTranslation(page);
-  buildQuickTranslate(page);
-  buildAppearance(page);
-  buildGeneral(page);
-  page->addStretch(1);
-  scroll->setWidget(pageWidget);
-
-  auto *outer = new QVBoxLayout(this);
-  outer->setContentsMargins(0, 0, 0, 0);
-  outer->addWidget(scroll);
-
-  applyStyles();
-  updateShortcutRow();
-}
-
-// ── Building blocks ─────────────────────────────────────────────────────────
-
-QVBoxLayout *Settings::addSection(QVBoxLayout *page, const QString &title) {
-  auto *heading = new QLabel(title.toUpper(), this);
-  glate::shell::setRelativeFont(heading, 0.85, true);
-  glate::shell::makeMuted(heading);
-  heading->setContentsMargins(2, page->count() == 0 ? 0 : 14, 0, 4);
-  page->addWidget(heading);
-
-  auto *card = new QFrame(this);
-  card->setObjectName(QStringLiteral("settingsCard"));
-  m_cards.append(card);
-  auto *rows = new QVBoxLayout(card);
-  rows->setContentsMargins(0, 0, 0, 0);
-  rows->setSpacing(0);
-  page->addWidget(card);
-  return rows;
-}
-
-QWidget *Settings::addRow(QVBoxLayout *card, const QString &title,
-                          const QString &hint, QWidget *control,
-                          QLabel **hintOut) {
-  auto *row = new QWidget(this);
-  row->setObjectName(QStringLiteral("settingsRow"));
-  // A line above every row but the first of its card.
-  if (card->count() > 0)
-    row->setProperty("separated", true);
-  auto *layout = new QHBoxLayout(row);
-  layout->setContentsMargins(14, 10, 14, 10);
-  layout->setSpacing(12);
-
-  auto *text = new QVBoxLayout;
-  text->setSpacing(2);
-  auto *titleLabel = new QLabel(title, row);
-  titleLabel->setWordWrap(true);
-  text->addWidget(titleLabel);
-  QLabel *hintLabel = nullptr;
-  if (!hint.isEmpty() || hintOut != nullptr) {
-    hintLabel = new QLabel(hint, row);
-    hintLabel->setWordWrap(true);
-    glate::shell::setRelativeFont(hintLabel, 0.9);
-    glate::shell::makeMuted(hintLabel);
-    text->addWidget(hintLabel);
+// A setting's name and what it does at the left, its controls at the right.
+QWidget *settingRow(const QString &title, const QString &note, const QList<QWidget *> &controls,
+                    QLabel **noteOut = nullptr) {
+  auto *row = new QWidget;
+  auto *across = new QHBoxLayout(row);
+  across->setContentsMargins(0, 0, 0, 0);
+  across->setSpacing(gap::related());
+  auto *words = new QVBoxLayout;
+  words->setSpacing(gap::tight());
+  QLabel *name = label(title, Role::Body, Tone::Text, row);
+  name->setWordWrap(true);
+  words->addWidget(name);
+  if (!note.isEmpty() || noteOut != nullptr) {
+    QLabel *second = label(note, Role::Small, Tone::Muted, row);
+    second->setWordWrap(true);
+    second->setVisible(!note.isEmpty());
+    words->addWidget(second);
+    if (noteOut != nullptr)
+      *noteOut = second;
   }
-  layout->addLayout(text, 1);
-  if (control != nullptr)
-    layout->addWidget(control, 0, Qt::AlignVCenter);
-  card->addWidget(row);
-  if (hintOut != nullptr)
-    *hintOut = hintLabel;
+  across->addLayout(words, 1);
+  for (QWidget *control : controls) {
+    if (qobject_cast<QComboBox *>(control) != nullptr)
+      control->setAccessibleName(title);
+    across->addWidget(control, 0, Qt::AlignVCenter);
+  }
   return row;
 }
 
-QWidget *Settings::segmented(const QStringList &labels, QButtonGroup *group) {
-  auto *holder = new QWidget(this);
-  holder->setObjectName(QStringLiteral("segmented"));
-  m_segments.append(holder);
-  auto *layout = new QHBoxLayout(holder);
-  layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(0);
-  for (int i = 0; i < labels.size(); ++i) {
-    auto *button = new QPushButton(labels.at(i), holder);
-    button->setCheckable(true);
-    button->setCursor(Qt::PointingHandCursor);
-    button->setProperty("segment", i == 0                   ? "first"
-                                   : i == labels.size() - 1 ? "last"
-                                                            : "middle");
-    group->addButton(button, i);
-    layout->addWidget(button);
-  }
-  group->setExclusive(true);
-  return holder;
-}
-
-// ── Sections ────────────────────────────────────────────────────────────────
-
-void Settings::buildTranslation(QVBoxLayout *page) {
-  QVBoxLayout *card = addSection(page, tr("Translation"));
-
-  // Translate offline, with a PRO tag after the title.
-  m_offlineCheckBox = new QCheckBox(this);
-  m_offlineCheckBox->setToolTip(tr("Pro feature"));
-  QWidget *offlineRow = addRow(
-      card, tr("Translate offline"),
-      tr("On this computer, with downloaded languages. Your text never "
-         "leaves your device."),
-      m_offlineCheckBox);
-  auto *textColumn =
-      qobject_cast<QVBoxLayout *>(offlineRow->layout()->itemAt(0)->layout());
-  if (textColumn != nullptr) {
-    QWidget *title = textColumn->itemAt(0)->widget();
-    textColumn->removeWidget(title);
-    auto *titleLine = new QHBoxLayout;
-    titleLine->setSpacing(6);
-    auto *badge = new QLabel(tr("PRO"), offlineRow);
-    glate::shell::setRelativeFont(badge, 0.75, true);
-    m_badges.append(badge);
-    titleLine->addWidget(title);
-    titleLine->addWidget(badge);
-    titleLine->addStretch(1);
-    textColumn->insertLayout(0, titleLine);
-  }
-  m_offlineCheckBox->setChecked(settings.value(kKeyOfflineMode, false).toBool());
-  connect(m_offlineCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
-    if (checked &&
-        !LicenseService::instance()->checkAccess(tr("Offline translation"))) {
-      const QSignalBlocker block(m_offlineCheckBox);
-      m_offlineCheckBox->setChecked(false);
-      return;
+void clearLayout(QLayout *layout) {
+  while (QLayoutItem *item = layout->takeAt(0)) {
+    if (QWidget *widget = item->widget()) {
+      widget->hide();
+      widget->deleteLater(); // a button in it may be the one pressed
     }
-    settings.setValue(kKeyOfflineMode, checked);
-    emit offlineModeChanged(checked);
-  });
-
-  auto *manage = new QPushButton(tr("Manage languages..."), this);
-  connect(manage, &QPushButton::clicked, this,
-          &Settings::offlineLanguagesRequested);
-  QWidget *languagesRow =
-      addRow(card, tr("Offline languages"), QString(), manage, &m_offlineSummary);
-  m_offlineSummary->hide();
-  m_offlineRows = {offlineRow, languagesRow};
-
-  m_voiceCombo = new QComboBox(this);
-  m_voiceCombo->setFixedWidth(200);
-  for (const VoiceOption &voice : utils::availableVoices())
-    m_voiceCombo->addItem(voice.displayName);
-  m_voiceCombo->setCurrentIndex(settings.value("voiceGender", 0).toInt());
-  connect(m_voiceCombo, &QComboBox::currentIndexChanged, this,
-          [this](int index) { settings.setValue("voiceGender", index); });
-  addRow(card, tr("Reading voice"), tr("Used when Glate reads text aloud."),
-         m_voiceCombo);
+    delete item;
+  }
 }
 
-void Settings::buildQuickTranslate(QVBoxLayout *page) {
-  QVBoxLayout *card = addSection(page, tr("Quick Translate"));
+// The kit's drop-down without a label of its own: the row names it.
+QComboBox *combo(int width) {
+  auto *field = Field::combo(QString());
+  QComboBox *box = field->comboBox();
+  box->setParent(nullptr);
+  field->deleteLater();
+  box->setFixedWidth(scaled(width));
+  return box;
+}
+} // namespace
 
-  m_quickCheckBox = new QCheckBox(this);
-  addRow(card, tr("Translate selected text from any app"),
-         tr("Select text anywhere, then press the keys."), m_quickCheckBox);
-
-  auto *keys = new QWidget(this);
-  keys->setObjectName(QStringLiteral("settingsControl"));
-  auto *keysLayout = new QHBoxLayout(keys);
-  keysLayout->setContentsMargins(0, 0, 0, 0);
-  keysLayout->setSpacing(8);
-  m_keyEdit = new QKeySequenceEdit(keys);
-  m_keyEdit->setMinimumWidth(150);
-  m_shortcutButton = new QPushButton(keys);
-  keysLayout->addWidget(m_keyEdit);
-  keysLayout->addWidget(m_shortcutButton);
-  addRow(card, tr("Keys"), QString(), keys);
-
-  // The state line runs the full width under the keys.
-  m_shortcutHint = new QLabel(this);
-  m_shortcutHint->setObjectName(QStringLiteral("settingsRow"));
-  m_shortcutHint->setWordWrap(true);
-  m_shortcutHint->setTextInteractionFlags(Qt::TextSelectableByMouse);
-  m_shortcutHint->setContentsMargins(14, 0, 14, 10);
-  glate::shell::setRelativeFont(m_shortcutHint, 0.9);
-  card->addWidget(m_shortcutHint);
-
+Settings::Settings(GlobalShortcut *shortcut, QObject *parent)
+    : QObject(parent), m_shortcut(shortcut), m_startedTitleBar(ownTitleBar()),
+      m_startedLanguage(uiLanguage()) {
+  voices::migrate();
   // Quick Translate: on by default, Ctrl+Shift+Space.
-  QKeySequence keySequence(settings.value("quicktrans_shortcut").toString());
-  if (keySequence.isEmpty())
-    keySequence = QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Space);
-  const bool quick = settings.value("quicktrans", true).toBool();
-  m_keyEdit->setKeySequence(keySequence);
-  m_quickCheckBox->setChecked(quick);
-  if (m_shortcut != nullptr) {
-    m_shortcut->setKeys(keySequence);
-    m_shortcut->setEnabled(quick);
-    connect(m_shortcut, &glate::shortcut::GlobalShortcut::stateChanged, this,
-            &Settings::updateShortcutRow);
+  QKeySequence keys(m_settings.value(kKeyQuickKeys).toString());
+  if (keys.isEmpty())
+    keys = QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Space);
+  m_shortcut->setKeys(keys);
+  m_shortcut->setEnabled(m_settings.value(kKeyQuick, true).toBool());
+  connect(m_shortcut, &GlobalShortcut::stateChanged, this, &Settings::fillKeys);
+}
+
+Settings::~Settings() = default;
+
+SettingsSheet *Settings::sheet() const { return m_sheet; }
+
+void Settings::open(QWidget *window, Page page) {
+  if (m_sheet != nullptr) {
+    m_sheet->setCurrentPage(page);
+    return;
+  }
+  m_sheet = new SettingsSheet;
+  m_sheet->setObjectName(QStringLiteral("settingsSheet"));
+  buildTranslation(m_sheet->addPage(QStringLiteral("languages"), tr("Translation")));
+  buildQuickTranslate(m_sheet->addPage(QStringLiteral("keyboard"), tr("Quick Translate")));
+  buildAppearance(m_sheet->addAppearancePage());
+  buildGeneral(m_sheet->addPage(QStringLiteral("settings"), tr("General")));
+  showRestartNotes();
+  m_sheet->setCurrentPage(page);
+  m_sheet->open(window);
+}
+
+// ── Translation ─────────────────────────────────────────────────────────────
+
+void Settings::buildTranslation(SettingsPage *page) {
+  using glate::offline::TranslationEngine;
+  const bool available = TranslationEngine::isAvailable();
+  const bool oldProcessor = !TranslationEngine::processorCanRunEngine();
+  if (available || oldProcessor) {
+    SettingsSection *section = page->addSection(tr("Offline"));
+    m_offline = section->addSwitch(
+        tr("Translate offline"),
+        oldProcessor
+            ? tr("This computer's processor is too old for offline translation. It needs SSE4.1.")
+            : tr("On this computer, with the languages you downloaded."));
+    m_offline->setProMark(!oldProcessor);
+    m_offline->setChecked(available && m_settings.value(kKeyOfflineMode, false).toBool());
+    m_offline->setEnabled(available);
+    connect(m_offline, &QAbstractButton::toggled, this, [this](bool on) {
+      if (on && !LicenseService::instance()->checkAccess(LicenseService::Feature::Offline)) {
+        setOfflineModeChecked(false);
+        return;
+      }
+      m_settings.setValue(kKeyOfflineMode, on);
+      emit offlineModeChanged(on);
+    });
+    if (available) {
+      QPushButton *manage = button(tr("Manage..."));
+      manage->setToolTip(tr("Download and remove languages"));
+      connect(manage, &QPushButton::clicked, this, &Settings::offlineLanguagesRequested);
+      QLabel *summary = nullptr;
+      const QString title = tr("Offline languages");
+      section->addRow(settingRow(title, m_offlineSummaryText, {manage}, &summary),
+                      title + tr(" download remove models"));
+      m_offlineSummary = summary;
+    }
   }
 
-  connect(m_quickCheckBox, &QCheckBox::toggled, this, [this](bool on) {
-    settings.setValue("quicktrans", on);
-    if (m_shortcut != nullptr)
-      m_shortcut->setEnabled(on);
-    updateShortcutRow();
+  SettingsSection *section = page->addSection(tr("Reading voices"));
+  m_voices = new QWidget;
+  auto *column = new QVBoxLayout(m_voices);
+  column->setContentsMargins(0, 0, 0, 0);
+  column->setSpacing(gap::items());
+  section->addRow(m_voices, tr("every language voice read aloud speech female male accent"));
+  fillVoices();
+}
+
+void Settings::fillVoices() {
+  if (m_voices == nullptr)
+    return;
+  auto *column = static_cast<QVBoxLayout *>(m_voices->layout());
+  clearLayout(column);
+
+  const auto choice = [this](const QString &language, const QString &now, auto store) {
+    QComboBox *box = combo(170);
+    for (const voices::Voice &voice : voices::offered(language)) {
+      box->addItem(voice.name, voice.id);
+      if (voice.id == now)
+        box->setCurrentIndex(box->count() - 1);
+    }
+    connect(box, &QComboBox::activated, this, [box, store] { store(box->currentData().toString()); });
+    return box;
+  };
+
+  const QString every = tr("Every language");
+  column->addWidget(settingRow(every, tr("Reads each text in its own language."),
+                               {choice({}, voices::everyLanguage(), &voices::setEveryLanguage)}));
+
+  const auto byName = [this](const QString &a, const QString &b) {
+    return m_names.value(a, a).localeAwareCompare(m_names.value(b, b)) < 0;
+  };
+  QStringList own = voices::chosen();
+  std::sort(own.begin(), own.end(), byName);
+  for (const QString &language : std::as_const(own)) {
+    const QString name = m_names.value(language, language);
+    QToolButton *drop =
+        iconButton(QStringLiteral("x"), tr("%1: read with the voice for every language").arg(name));
+    connect(drop, &QToolButton::clicked, this, [this, language] {
+      voices::clearVoice(language);
+      fillVoices();
+    });
+    QComboBox *box =
+        choice(language, voices::voiceFor(language).id,
+               [language](const QString &id) { voices::setVoice(language, id); });
+    column->addWidget(settingRow(name, {}, {box, drop}));
+  }
+
+  QPushButton *add = button(tr("Add a language..."), Kind::Default, Size::Small,
+                            QStringLiteral("plus"));
+  add->setToolTip(tr("Choose another voice for one language"));
+  connect(add, &QPushButton::clicked, this, [this, add, own, byName] {
+    auto *menu = new QMenu(add);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    QStringList left = voices::languages();
+    left.removeIf([this, &own](const QString &code) {
+      return own.contains(code) || !m_names.contains(code);
+    });
+    std::sort(left.begin(), left.end(), byName);
+    for (const QString &language : std::as_const(left))
+      connect(menu->addAction(m_names.value(language)), &QAction::triggered, this,
+              [this, language] {
+                // Another one than the voice it has now, or there was no need to add it.
+                voices::setVoice(language, voices::everyLanguage() == QLatin1String("male")
+                                               ? QStringLiteral("female")
+                                               : QStringLiteral("male"));
+                fillVoices();
+              });
+    menu->popup(add->mapToGlobal(QPoint(0, add->height() + gap::tight())));
   });
-  connect(m_keyEdit, &QKeySequenceEdit::keySequenceChanged, this,
-          &Settings::setShortcut);
-  connect(m_shortcutButton, &QPushButton::clicked, this, [this] {
-    if (m_shortcut == nullptr)
-      return;
-    if (m_shortcut->canConfigure())
-      m_shortcut->configure();
+  column->addWidget(add, 0, Qt::AlignLeading);
+}
+
+// ── Quick Translate ─────────────────────────────────────────────────────────
+
+void Settings::buildQuickTranslate(SettingsPage *page) {
+  SettingsSection *section = page->addSection(tr("From any app"));
+  Switch *quick = section->addSwitch(tr("Translate the selected text"),
+                                     tr("Select text anywhere, then press the keys."));
+  quick->setChecked(m_settings.value(kKeyQuick, true).toBool());
+  connect(quick, &QAbstractButton::toggled, this, [this](bool on) {
+    m_settings.setValue(kKeyQuick, on);
+    m_shortcut->setEnabled(on);
+    fillKeys();
+  });
+  m_keys = new QWidget;
+  auto *column = new QVBoxLayout(m_keys);
+  column->setContentsMargins(0, 0, 0, 0);
+  section->addRow(m_keys, tr("keys shortcut hotkey keyboard global"));
+  fillKeys();
+}
+
+void Settings::fillKeys() {
+  if (m_keys == nullptr)
+    return;
+  auto *column = static_cast<QVBoxLayout *>(m_keys->layout());
+  clearLayout(column);
+  const bool on = m_settings.value(kKeyQuick, true).toBool();
+  m_keys->setVisible(on);
+  if (!on)
+    return;
+
+  const bool portal = m_shortcut->method() == GlobalShortcut::Method::Portal;
+  const QString keys = tr("Keys");
+  const auto choose = [this](const QString &words, Kind kind, bool desktop) {
+    QPushButton *made = button(words, kind);
+    if (desktop)
+      made->setToolTip(tr("Opens the desktop's own shortcut settings"));
     else
-      m_shortcut->retry();
-  });
-}
-
-void Settings::buildAppearance(QVBoxLayout *page) {
-  QVBoxLayout *card = addSection(page, tr("Appearance"));
-
-  m_modeGroup = new QButtonGroup(this);
-  QWidget *modes =
-      segmented({tr("System"), tr("Light"), tr("Dark")}, m_modeGroup);
-  const int mode =
-      kModes.indexOf(settings.value(kKeyMode, "system").toString());
-  m_modeGroup->button(qMax(0, mode))->setChecked(true);
-  connect(m_modeGroup, &QButtonGroup::idClicked, this, [this](int id) {
-    const QString value = kModes.value(id, QStringLiteral("system"));
-    settings.setValue(kKeyMode, value);
-    tk::ui::setTheme(value == "light" ? tk::ui::Theme::Light
-                     : value == "dark" ? tk::ui::Theme::Dark
-                                       : tk::ui::Theme::System);
-  });
-  addRow(card, tr("Theme"), QString(), modes);
-
-  m_csdCheckBox = new QCheckBox(this);
-  m_csdCheckBox->setChecked(
-      settings.value(kKeyCsd, WindowChrome::defaultEnabled()).toBool());
-  connect(m_csdCheckBox, &QCheckBox::toggled, this, [this](bool on) {
-    settings.setValue(kKeyCsd, on);
-    promptRestartRequiredDialog();
-  });
-  addRow(card, tr("Use Glate's own title bar"), tr("Applies after a restart."),
-         m_csdCheckBox);
-}
-
-void Settings::buildGeneral(QVBoxLayout *page) {
-  QVBoxLayout *card = addSection(page, tr("General"));
-
-  m_languageCombo = new QComboBox(this);
-  m_languageCombo->setFixedWidth(200);
-  m_languageCombo->addItem(tr("Follow system"), QStringLiteral("system"));
-  m_languageCombo->addItem(QStringLiteral("English"), QStringLiteral("en_IN"));
-  m_languageCombo->addItem(QStringLiteral("Deutsch"), QStringLiteral("de_DE"));
-  m_languageCombo->addItem(QStringLiteral("Français"), QStringLiteral("fr_FR"));
-  m_languageCombo->addItem(QStringLiteral("Português (Brasil)"),
-                           QStringLiteral("pt_BR"));
-  m_languageCombo->addItem(QStringLiteral("Italiano"), QStringLiteral("it_IT"));
-  m_languageCombo->setCurrentIndex(qMax(
-      0, m_languageCombo->findData(
-             settings.value(kKeyUiLanguage, "system").toString())));
-  connect(m_languageCombo, &QComboBox::currentIndexChanged, this, [this](int) {
-    settings.setValue(kKeyUiLanguage, m_languageCombo->currentData().toString());
-    promptRestartRequiredDialog();
-  });
-  addRow(card, tr("Language"), tr("Applies after a restart."), m_languageCombo);
-
-  // Closing the window: quit, or keep running in the tray. The tray button's
-  // state is the "closeToTray" flag.
-  m_closeGroup = new QButtonGroup(this);
-  QWidget *close = segmented({tr("Quits Glate"), tr("Keeps it in the tray")},
-                             m_closeGroup);
-  QAbstractButton *tray = m_closeGroup->button(1);
-  const bool trayAvailable = QSystemTrayIcon::isSystemTrayAvailable();
-  const bool closeToTray =
-      trayAvailable && settings.value("closeToTray", true).toBool();
-  m_closeGroup->button(closeToTray ? 1 : 0)->setChecked(true);
-  if (!trayAvailable) {
-    tray->setEnabled(false);
-    tray->setToolTip(tr("System tray is not available in this session."));
-    settings.setValue("closeToTray", false);
+      made->setToolTip(tr("Then press the new keys"));
+    connect(made, &QPushButton::clicked, this, [this, desktop] {
+      if (desktop)
+        m_shortcut->configure();
+      else
+        recordKeys();
+    });
+    return made;
+  };
+  switch (m_shortcut->state()) {
+  case GlobalShortcut::State::Off:
+  case GlobalShortcut::State::Checking:
+    column->addWidget(settingRow(keys, tr("Asking your desktop for the shortcut..."), {}));
+    break;
+  case GlobalShortcut::State::Active: {
+    QList<QWidget *> controls{keyCaps(m_shortcut->trigger())};
+    if (!portal || m_shortcut->canConfigure())
+      controls << choose(tr("Change..."), Kind::Default, portal);
+    column->addWidget(
+        settingRow(keys, portal ? tr("Your desktop manages these keys.") : QString(), controls));
+    break;
   }
-  connect(m_closeGroup, &QButtonGroup::idClicked, this,
-          [this](int id) { settings.setValue("closeToTray", id == 1); });
-  addRow(card, tr("Closing the window"),
-         tr("Keep Glate in the system tray so Quick Translate keeps working."),
-         close);
-}
-
-// ── Styling ─────────────────────────────────────────────────────────────────
-
-// Colours come from the palette, so light and dark both follow the theme.
-void Settings::applyStyles() {
-  const bool dark = isDark(this);
-  const QColor card = palette().color(QPalette::AlternateBase); // panel
-  const QColor border = glate::shell::borderColor();
-  const QColor accent = palette().color(QPalette::Highlight);
-  const QColor accentText = palette().color(QPalette::HighlightedText);
-
-  const QString cardStyle =
-      QStringLiteral(
-          "#settingsCard { background: %1; border: 1px solid %2; "
-          "border-radius: 10px; }"
-          "#settingsRow, #settingsControl { background: transparent; }"
-          "#settingsRow[separated=\"true\"] { border-top: 1px solid %2; }")
-          .arg(card.name(), border.name());
-  for (QFrame *frame : std::as_const(m_cards))
-    frame->setStyleSheet(cardStyle);
-
-  const QString segmentStyle =
-      QStringLiteral(
-          "#segmented { background: transparent; }"
-          "#segmented QPushButton { border-radius: 0; padding: 5px 14px; }"
-          "#segmented QPushButton[segment=\"middle\"],"
-          "#segmented QPushButton[segment=\"last\"] { border-left: none; }"
-          "#segmented QPushButton[segment=\"first\"] {"
-          " border-top-left-radius: 6px; border-bottom-left-radius: 6px; }"
-          "#segmented QPushButton[segment=\"last\"] {"
-          " border-top-right-radius: 6px; border-bottom-right-radius: 6px; }"
-          "#segmented QPushButton:checked, #segmented QPushButton:checked:hover {"
-          " background: %1; color: %2; border-color: %1; }")
-          .arg(accent.name(), accentText.name());
-  for (QWidget *segment : std::as_const(m_segments))
-    segment->setStyleSheet(segmentStyle);
-
-  QColor soft = accent;
-  soft.setAlpha(dark ? 60 : 40);
-  const QString badgeStyle =
-      QStringLiteral("background: rgba(%1, %2, %3, %4); color: %5; "
-                     "border-radius: 6px; padding: 1px 6px;")
-          .arg(soft.red())
-          .arg(soft.green())
-          .arg(soft.blue())
-          .arg(soft.alpha())
-          .arg(dark ? accent.lighter(130).name() : accent.name());
-  for (QLabel *badge : std::as_const(m_badges))
-    badge->setStyleSheet(badgeStyle);
-}
-
-void Settings::changeEvent(QEvent *event) {
-  QWidget::changeEvent(event);
-  if (event->type() == QEvent::PaletteChange && m_shortcutHint != nullptr) {
-    applyStyles();
-    updateShortcutRow();
+  case GlobalShortcut::State::Taken:
+    column->addWidget(settingRow(
+        keys,
+        tr("Another app uses %1. Choose other keys.").arg(keyText(m_shortcut->keys())),
+        {badge(tr("Taken"), BadgeKind::Warning), choose(tr("Choose keys..."), Kind::Primary, false)}));
+    break;
+  case GlobalShortcut::State::NoKey: {
+    QList<QWidget *> controls{badge(tr("No key"), BadgeKind::Warning)};
+    if (m_shortcut->canConfigure())
+      controls << choose(tr("Choose keys..."), Kind::Primary, true);
+    column->addWidget(settingRow(keys,
+                                 m_shortcut->canConfigure()
+                                     ? tr("Your desktop asks you to choose the keys.")
+                                     : tr("Choose the keys in your desktop's shortcut settings."),
+                                 controls));
+    break;
+  }
+  case GlobalShortcut::State::Declined: {
+    QPushButton *again = button(tr("Try again"));
+    connect(again, &QPushButton::clicked, m_shortcut, &GlobalShortcut::retry);
+    column->addWidget(settingRow(keys, tr("The desktop did not allow the shortcut."),
+                                 {badge(tr("Not allowed"), BadgeKind::Warning), again}));
+    break;
+  }
+  case GlobalShortcut::State::Unavailable: {
+    const QString command =
+        qEnvironmentVariableIsSet("FLATPAK_ID")
+            ? QStringLiteral("flatpak run com.ktechpit.glate --quick-translate")
+            : QStringLiteral("glate --quick-translate");
+    column->addWidget(settingRow(keys,
+                                 tr("This desktop does not let apps add shortcuts. Add one in its "
+                                    "keyboard settings that runs this command:"),
+                                 {}));
+    auto *line = new QWidget;
+    auto *across = new QHBoxLayout(line);
+    across->setContentsMargins(0, 0, 0, 0);
+    across->setSpacing(gap::related());
+    auto *text = new QLineEdit(command, line);
+    text->setReadOnly(true);
+    text->setAccessibleName(tr("The command"));
+    QPushButton *copy = button(tr("Copy"), Kind::Default, Size::Default, QStringLiteral("copy"));
+    copy->setToolTip(tr("Copy the command"));
+    connect(copy, &QPushButton::clicked, this, [this, command] {
+      QApplication::clipboard()->setText(command);
+      if (m_sheet != nullptr)
+        showToast(m_sheet->window(), tr("Command copied"));
+    });
+    across->addWidget(text, 1);
+    across->addWidget(copy);
+    column->addWidget(line);
+    break;
+  }
   }
 }
 
-// ── Behaviour ───────────────────────────────────────────────────────────────
+// The app holds the keys itself (X11, Windows): the next ones pressed are the new ones.
+void Settings::recordKeys() {
+  auto *column = static_cast<QVBoxLayout *>(m_keys->layout());
+  clearLayout(column);
+  auto *edit = new QKeySequenceEdit;
+  edit->setMaximumSequenceLength(1);
+  edit->setAccessibleName(tr("New keys"));
+  edit->setFixedWidth(scaled(170));
+  if (auto *field = edit->findChild<QLineEdit *>())
+    field->setPlaceholderText(tr("Press the new keys"));
+  QPushButton *cancel = button(tr("Cancel"));
+  connect(cancel, &QPushButton::clicked, this, &Settings::fillKeys);
+  connect(edit, &QKeySequenceEdit::editingFinished, this, [this, edit] {
+    if (!edit->keySequence().isEmpty())
+      setKeys(edit->keySequence());
+    fillKeys();
+  });
+  column->addWidget(settingRow(tr("Keys"), tr("Hold Ctrl, Alt or Shift with another key."),
+                               {edit, cancel}));
+  edit->setFocus();
+}
 
-void Settings::promptRestartRequiredDialog() {
-  if (m_restartPromptOpen)
-    return;
-  m_restartPromptOpen = true;
+void Settings::setKeys(const QKeySequence &keys) {
+  m_settings.setValue(kKeyQuickKeys, keys);
+  m_shortcut->setKeys(keys);
+}
 
-  QMessageBox box(this);
-  box.setIcon(QMessageBox::Information);
-  box.setWindowTitle(tr("Restart Required"));
-  box.setText(tr("This change will take effect after restarting Glate."));
-  auto *restartNow = box.addButton(tr("Restart Now"), QMessageBox::AcceptRole);
-  box.addButton(tr("Restart Later"), QMessageBox::RejectRole);
-  box.exec();
+// ── Appearance and General ──────────────────────────────────────────────────
 
-  m_restartPromptOpen = false;
-  if (box.clickedButton() != restartNow)
-    return;
+bool Settings::ownTitleBar() const {
+  return m_settings.value(kKeyCsd, WindowChrome::defaultEnabled()).toBool();
+}
 
-  const QString program = QCoreApplication::applicationFilePath();
-  const QStringList args = QCoreApplication::arguments().mid(1);
-  QProcess::startDetached(program, args);
-  qApp->quit();
+QString Settings::uiLanguage() const {
+  return m_settings.value(kKeyUiLanguage, QStringLiteral("system")).toString();
+}
+
+void Settings::buildAppearance(SettingsPage *page) {
+  m_titleBarNote = new NoteBox(State::Note, tr("The title bar changes when Glate starts again."),
+                               tr("Restart now"));
+  connect(m_titleBarNote, &NoteBox::actionTriggered, this, &Settings::restartRequested);
+  page->setTop(m_titleBarNote);
+  Switch *own = page->addSection(tr("Window"))
+                    ->addSwitch(tr("Use Glate's own title bar"), tr("Applies after a restart."));
+  own->setChecked(ownTitleBar());
+  connect(own, &QAbstractButton::toggled, this, [this](bool on) {
+    m_settings.setValue(kKeyCsd, on);
+    showRestartNotes();
+  });
+}
+
+void Settings::buildGeneral(SettingsPage *page) {
+  m_languageNote = new NoteBox(State::Note, tr("The language changes when Glate starts again."),
+                               tr("Restart now"));
+  connect(m_languageNote, &NoteBox::actionTriggered, this, &Settings::restartRequested);
+  page->setTop(m_languageNote);
+
+  QComboBox *languages = combo(200);
+  languages->addItem(tr("Same as the desktop"), QStringLiteral("system"));
+  languages->addItem(QStringLiteral("English"), QStringLiteral("en_IN"));
+  languages->addItem(QStringLiteral("Deutsch"), QStringLiteral("de_DE"));
+  languages->addItem(QStringLiteral("Français"), QStringLiteral("fr_FR"));
+  languages->addItem(QStringLiteral("Português (Brasil)"), QStringLiteral("pt_BR"));
+  languages->addItem(QStringLiteral("Italiano"), QStringLiteral("it_IT"));
+  languages->setCurrentIndex(std::max(0, languages->findData(uiLanguage())));
+  connect(languages, &QComboBox::activated, this, [this, languages] {
+    m_settings.setValue(kKeyUiLanguage, languages->currentData());
+    showRestartNotes();
+  });
+  const QString title = tr("Glate's language");
+  page->addSection(tr("Language"))
+      ->addRow(settingRow(title, tr("Applies after a restart."), {languages}), title);
+
+  Switch *tray =
+      page->addSection(tr("Background"))
+          ->addSwitch(tr("Keep running in the tray when the window is closed"),
+                      m_trayAvailable
+                          ? tr("Quick Translate works only while Glate runs.")
+                          : tr("This desktop shows no tray icons. On GNOME, the AppIndicator "
+                               "extension adds them."));
+  tray->setEnabled(m_trayAvailable);
+  tray->setChecked(closeToTrayEnabled());
+  connect(tray, &QAbstractButton::toggled, this,
+          [this](bool on) { m_settings.setValue(kKeyTray, on); });
+}
+
+void Settings::showRestartNotes() {
+  if (m_titleBarNote != nullptr)
+    m_titleBarNote->setVisible(ownTitleBar() != m_startedTitleBar);
+  if (m_languageNote != nullptr)
+    m_languageNote->setVisible(uiLanguage() != m_startedLanguage);
 }
 
 bool Settings::closeToTrayEnabled() const {
-  return m_closeGroup->checkedId() == 1;
-}
-
-void Settings::setShortcut(const QKeySequence &sequence) {
-  settings.setValue("quicktrans_shortcut", sequence);
-  if (m_shortcut != nullptr)
-    m_shortcut->setKeys(sequence);
-}
-
-void Settings::updateShortcutRow() {
-  using glate::shortcut::GlobalShortcut;
-  const bool on = m_quickCheckBox->isChecked();
-  const GlobalShortcut::State state =
-      m_shortcut != nullptr && on ? m_shortcut->state()
-                                  : GlobalShortcut::State::Off;
-  const bool portal = m_shortcut != nullptr &&
-                      m_shortcut->method() == GlobalShortcut::Method::Portal;
-  const bool none = m_shortcut == nullptr ||
-                    m_shortcut->method() == GlobalShortcut::Method::None;
-
-  QString hint;
-  QString placeholder = tr("Press shortcut");
-  bool bad = false;
-  QString button;
-  bool primary = false;
-  switch (state) {
-  case GlobalShortcut::State::Off:
-    break;
-  case GlobalShortcut::State::Checking:
-    hint = tr("Asking your desktop for the shortcut...");
-    break;
-  case GlobalShortcut::State::Active:
-    // The row above already says how to use it.
-    if (portal)
-      hint = tr("Your desktop manages these keys.");
-    if (m_shortcut->canConfigure())
-      button = tr("Change...");
-    break;
-  case GlobalShortcut::State::Taken:
-    hint = tr("Another app uses these keys. Press other keys in the field.");
-    bad = true;
-    break;
-  case GlobalShortcut::State::NoKey:
-    hint = tr("Your desktop asks you to choose the keys for Quick Translate.");
-    placeholder = tr("No key yet");
-    if (m_shortcut->canConfigure()) {
-      button = tr("Choose keys...");
-      primary = true;
-    }
-    break;
-  case GlobalShortcut::State::Declined:
-    hint = tr("The desktop did not allow the shortcut.");
-    placeholder = tr("Not allowed");
-    bad = true;
-    button = tr("Try again");
-    break;
-  case GlobalShortcut::State::Unavailable: {
-    QString command = QStringLiteral("glate --quick-translate");
-    if (qEnvironmentVariableIsSet("FLATPAK_ID"))
-      command = QStringLiteral("flatpak run com.ktechpit.glate --quick-translate");
-    hint = tr("This desktop does not let apps add shortcuts. Add a custom "
-              "shortcut in its keyboard settings that runs:%1")
-               .arg(QStringLiteral("<br><code>%1</code>").arg(command));
-    placeholder = tr("Set in your desktop");
-    break;
-  }
-  }
-
-  // On the portal the desktop owns the key: the field shows what it bound.
-  const bool desktopKey = portal || none;
-  m_keyEdit->setEnabled(on && !desktopKey);
-  if (desktopKey) {
-    const QSignalBlocker block(m_keyEdit);
-    const QString trigger =
-        m_shortcut != nullptr ? m_shortcut->trigger() : QString();
-    m_keyEdit->setKeySequence(QKeySequence(trigger));
-    m_keyEdit->setToolTip(trigger.isEmpty()
-                              ? QString()
-                              : tr("Set in your desktop's shortcut settings"));
-  }
-  if (auto *field = m_keyEdit->findChild<QLineEdit *>())
-    field->setPlaceholderText(placeholder);
-  m_shortcutButton->setVisible(!button.isEmpty());
-  m_shortcutButton->setText(button);
-  m_shortcutButton->setProperty("accent", primary);
-  m_shortcutButton->style()->unpolish(m_shortcutButton);
-  m_shortcutButton->style()->polish(m_shortcutButton);
-  m_shortcutHint->setVisible(!hint.isEmpty());
-  m_shortcutHint->setText(hint);
-  const QColor colour = bad ? glate::shell::dangerColor(this)
-                            : glate::shell::mutedColor(this);
-  m_shortcutHint->setStyleSheet(
-      QStringLiteral("#settingsRow { color: %1; background: transparent; }")
-          .arg(colour.name()));
+  return m_trayAvailable && m_settings.value(kKeyTray, true).toBool();
 }
 
 // ── Offline, from MainWindow ────────────────────────────────────────────────
 
-void Settings::setOfflineAvailable(bool available) {
-  for (QWidget *row : std::as_const(m_offlineRows))
-    row->setVisible(available);
-}
-
 void Settings::setOfflineSummary(const QString &summary) {
+  m_offlineSummaryText = summary;
   if (m_offlineSummary != nullptr) {
     m_offlineSummary->setText(summary);
     m_offlineSummary->setVisible(!summary.isEmpty());
@@ -535,7 +448,9 @@ void Settings::setOfflineSummary(const QString &summary) {
 }
 
 void Settings::setOfflineModeChecked(bool checked) {
-  const QSignalBlocker block(m_offlineCheckBox);
-  m_offlineCheckBox->setChecked(checked);
-  settings.setValue(kKeyOfflineMode, checked);
+  m_settings.setValue(kKeyOfflineMode, checked);
+  if (m_offline != nullptr) {
+    const QSignalBlocker block(m_offline);
+    m_offline->setChecked(checked);
+  }
 }

@@ -3,63 +3,38 @@
 
 #pragma once
 
-#include <QDialog>
-#include <QTimer>
 #include "AccountLicenseManager.h"
 
-namespace Ui { class AccountDialog; }
-class QCloseEvent;
+#include <tk/ui/overlays.h>
 
-class AccountDialog : public QDialog {
+class QLabel;
+
+namespace tk::ui {
+class Paragraph;
+class ProgressLine;
+} // namespace tk::ui
+
+// Account (DOCS/mocks/account.html): what this copy of Glate has, the ID a purchase finds it by,
+// and the way to buy or to manage purchases.
+class AccountSheet : public tk::ui::Sheet
+{
     Q_OBJECT
+
 public:
-    explicit AccountDialog(QWidget *parent = nullptr);
-    ~AccountDialog() override;
+    using Status = AccountLicenseManager::LicenseStatus;
 
-    /// Wire up the manager; connects licenseStatusUpdated / progress signals.
-    void setAccountManager(AccountLicenseManager *accountManager);
-
-    void setSerial(const QString &serial) const;
-    void setAccountType(bool isPro) const;
-    void setCheckingState(bool checking) const;
-
-    /// Flash the Purchase button with a red border for ~10 seconds to draw
-    /// the user's attention after arriving from the "View Plans" prompt.
-    void highlightPurchaseButton();
-
-public slots:
-    void onLicenseStatusUpdated(const AccountLicenseManager::LicenseStatus &status);
-    void onLicenseCheckProgressChanged(bool inProgress) const;
-
-private slots:
-    void on_planCompareButton_clicked();
-
-signals:
-    /// Emitted when a valid Pro licence is confirmed.
-    void licenseActivated(bool isPro);
-
-protected:
-    void showEvent(QShowEvent *event) override;
-    void closeEvent(QCloseEvent *event) override;
+    AccountSheet(AccountLicenseManager* manager, const Status& status, QWidget* parent = nullptr);
 
 private:
-    void refreshHintLabel() const;
-    void refreshPlanVisuals(bool paidPlan, bool evaluation) const;
-    void refreshPurchaseButtonState() const;
+    void show(const Status& status);
+    void setChecking(bool checking);
+    // "Checked with Ktechpit 2 minutes ago."
+    [[nodiscard]] QString lastCheck() const;
 
-    void onRefreshClicked() const;
-    void onPurchaseClicked() const;
-    void onPortalClicked() const;
-
-    Ui::AccountDialog       *ui;
-    AccountLicenseManager   *m_accountManager         = nullptr;
-    bool                     m_isPaidPlan              = false;
-    bool                     m_canUpgradePaidPlan      = false;
-    bool                     m_isEvaluationActive      = false;
-    int                      m_evaluationDaysRemaining = -1;
-
-    // Purchase-button flash state
-    QTimer *m_flashTimer = nullptr;
-    int     m_flashCount  = 0;
+    AccountLicenseManager* m_manager;
+    Status m_status;
+    QLabel* m_plan;
+    tk::ui::Paragraph* m_about;
+    tk::ui::ProgressLine* m_days;
+    tk::ui::Paragraph* m_check;
 };
-
