@@ -5,7 +5,7 @@ Glate uses a tag-based flow (DOCS/DECISIONS.md ADR-007).
 | Event | Snap Store | GitHub | Flathub |
 |---|---|---|---|
 | Push to `main` (app code changed) | `edge`, version `X.Y.Z+git<hash>` | CI only | nothing |
-| Tag `vX.Y.Z` | `stable` and `edge`, version `X.Y.Z` | release with generated notes and `packaging/release-install.md` | the update bot opens a pull request for the tag |
+| Tag `vX.Y.Z` | `stable` and `edge`, version `X.Y.Z` | release with generated notes and `packaging/release-install.md`; `appimage.yml` attaches the AppImage and its `.sha256` | the update bot opens a pull request for the tag |
 | By hand | | | merge the Flathub pull request |
 
 A tag reaches every stable user directly, so check the edge build of the commit before
@@ -29,7 +29,7 @@ tagging it (`snap refresh glate --edge`).
    the previous revision to stable: `snapcraft release glate <revision> stable`.
 4. Flathub: the update bot opens a pull request in flathub/com.ktechpit.glate pointing at
    the new tag; check that its build passes, then merge. If the engine pin
-   (`GLATE_ENGINE_COMMIT`) changed, update the engine archives in that pull request with
+   (`GLATE_ENGINE_COMMIT`) or the CLD2 pin (`GLATE_CLD2_COMMIT`) changed, update the engine archives in that pull request with
    `python3 tools/flathub/engine_sources.py`.
 
 ## One-time setup for publishing
@@ -45,4 +45,5 @@ tagging it (`snap refresh glate --edge`).
 ```bash
 snapcraft            # snap
 ./build-flatpak.sh   # Flatpak bundle from this source tree
+python3 ../studio/scripts/appimage_local.py glate   # AppImage, in Docker, into dist/appimage/
 ```

@@ -8,7 +8,7 @@ description: |
   **Translate text in 100+ languages**
 
   * **Online translator** for words, sentences and long paragraphs, up to 5,000 characters each time.
-  * **Detect language**: paste a foreign text and let the language detection find out what it is.
+  * **Detect language**: paste a foreign text and let the language detection find out what it is, online or without internet.
   * **Every major language**: English, Spanish, German, French, Italian, Portuguese, Russian, Arabic, Hindi, Chinese, Japanese and Korean translator in one app.
   * **Line by line** view that sets each sentence next to its translation, for checking a text or language learning.
   * **Translation history** with search: open, copy or remove what you translated before.
@@ -18,11 +18,13 @@ description: |
   * **Translate offline** in nearly 60 languages with the Firefox translations models by Mozilla.
   * **Local machine translation**: in offline mode your text stays on your computer.
   * **Small downloads**: get only the languages you need, once each.
-  * **Always clear**: an indicator shows when offline mode is on and which results were made on your computer.
+  * **Offline language detection**: the language of a text is found on your computer too.
+  * **Always clear**: one mark says if you translate online or offline, and lets you switch.
 
   **Text to speech**
 
-  * **Text reader**: read aloud the original, the translation or a selected part, and choose the voice.
+  * **Text reader**: read aloud the original, the translation or a selected part.
+  * **Voices and accents**: a female or male voice for each language, in British, American, Canadian or Brazilian and more.
   * **Pronunciation**: hear how a word or sentence sounds in the other language.
   * **Text to MP3**: save speech to an audio file as MP3, WAV, FLAC or AAC, with bitrate, sample rate and volume options. TTS works online.
 
@@ -35,7 +37,7 @@ description: |
   **Share and settings**
 
   * **Share** a translation by email or a paste link, or save it as a text file.
-  * **Dark and light** look that can follow the system.
+  * **Dark and light** look that can follow the system, and larger text up to 150%.
   * **Interface** in English, German, French, Italian and Brazilian Portuguese.
 
 license: GPL-3.0-or-later

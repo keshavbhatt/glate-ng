@@ -56,7 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$REF" --jq .body > notes.md
-          cat packaging/release-install.md >> notes.md
+          VERSION="${REF#v}" envsubst '$VERSION' < packaging/release-install.md >> notes.md
           if gh release view "$REF" >/dev/null 2>&1; then
             gh release edit "$REF" --notes-file notes.md
           else

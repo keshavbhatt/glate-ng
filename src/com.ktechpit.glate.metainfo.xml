@@ -15,22 +15,24 @@
     <p>Language translator: translate text between 100+ languages</p>
     <ul>
       <li><em>Online translator</em> with Google Translate: translate sentences, single words and whole paragraphs, up to 5,000 characters at a time</li>
-      <li><em>Language detection</em>: detect the language of a foreign text when you do not know it</li>
+      <li><em>Language detection</em>: detect the language of a foreign text when you do not know it, online and offline</li>
       <li><em>Translate from and to</em> English, Spanish, German, French, Italian, Portuguese, Russian, Arabic, Hindi, Chinese, Japanese, Korean and many more</li>
       <li><em>Side by side</em>: the text and its translation next to each other, with one click to swap the languages, paste from the clipboard or copy</li>
       <li><em>Line by line translation</em> to check a long text sentence by sentence, useful for language learning</li>
-      <li><em>Translation history</em> you can search, to load, copy or remove earlier translations</li>
+      <li><em>Translation history</em> you can search, to open, copy or remove earlier translations</li>
     </ul>
     <p>Offline translator: translate without internet</p>
     <ul>
       <li><em>Translate offline</em> in nearly 60 languages with Mozilla's Firefox translation models, the machine translation of the Firefox browser</li>
       <li><em>Local translation</em>: in offline mode your text stays on your computer</li>
       <li><em>Download only the languages you need</em>, once each; other pairs go through English</li>
-      <li><em>Offline indicator</em>: see when offline mode is on and which results were translated on your computer</li>
+      <li><em>Detect language offline</em>: Glate finds the language of a text on your computer, and asks when it is too short to tell</li>
+      <li><em>Online or offline</em> at a glance: a mark at the top says where you translate and lets you switch</li>
     </ul>
     <p>Text to speech (TTS): hear the pronunciation</p>
     <ul>
-      <li><em>Text reader</em>: read aloud the text, its translation or only the part you select, with a choice of voice</li>
+      <li><em>Text reader</em>: read aloud the text, its translation or only the part you select</li>
+      <li><em>A voice for each language</em>: female or male, with accents such as British, American, Canadian or Brazilian</li>
       <li><em>Text to MP3</em>: save the speech as an MP3, WAV, FLAC or AAC audio file, with bitrate, sample rate and volume options</li>
     </ul>
     <p>Quick Translate: translate selected text from any app</p>
@@ -41,7 +43,7 @@
     </ul>
     <p>On your Linux desktop</p>
     <ul>
-      <li><em>Light and dark theme</em>, or follow the system</li>
+      <li><em>Light and dark theme</em>, or follow the system, with text and controls up to 150% in size</li>
       <li><em>Interface languages</em>: English, German, French, Italian and Brazilian Portuguese</li>
       <li><em>Report a bug</em> from the app, with the system details filled in for you</li>
     </ul>
@@ -135,6 +137,26 @@
   </keywords>
 
   <releases>
+    <release version="4.7.0" date="2026-12-31">
+      <description>
+        <p>A new look, language detection that works offline, and a voice of its own for each language.</p>
+        <ul>
+          <li>A new window: both texts side by side with their tools below them, the languages in the middle, and larger text to read. History, Line by line, Share and Settings open inside the window.</li>
+          <li>Auto Detect works offline too. Glate names the language it found, online and offline, and asks when a text is too short to tell.</li>
+          <li>Choose a voice for each language in Settings, with British, American, Canadian, Brazilian and other accents.</li>
+          <li>A mark at the top says whether you translate online or offline, and switches between the two.</li>
+          <li>Make text and controls larger, up to 150%.</li>
+          <li>History has a faster search, and brings back an entry you removed by mistake.</li>
+          <li>Online translations keep the paragraphs of your text.</li>
+          <li>Translating to Hebrew works, and Hebrew, Norwegian and Tagalog can be read aloud.</li>
+          <li>Long texts in Chinese, Japanese and Thai are read aloud to the end, and a text of a certain length no longer freezes Glate.</li>
+          <li>Ctrl+Z brings back a text you cleared or replaced. Ctrl+Enter translates, as Shift+Enter does.</li>
+          <li>Removing an entry from the history, or clearing it, also removes its texts from the disk.</li>
+          <li>Glate says when a language cannot be translated offline, and how large a download is.</li>
+          <li>Glate starts on older processors again.</li>
+        </ul>
+      </description>
+    </release>
     <release version="4.6.1" date="2026-12-29">
       <description>
         <p>Online translation works again where every attempt ended with status code 429.</p>
