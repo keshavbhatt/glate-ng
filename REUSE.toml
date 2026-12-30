@@ -50,7 +50,7 @@ SPDX-License-Identifier = "ISC AND MIT"
 
 # UI glyphs from Lucide (ISC; the Feather-derived ones also MIT), via the rewrite kit (ADR-011).
 [[annotations]]
-path = ["src/icons/ui/**", "src/icons/glyphs/**"]
+path = ["src/icons/glyphs/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "Lucide Contributors"
 SPDX-License-Identifier = "ISC"

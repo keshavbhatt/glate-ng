@@ -25,8 +25,7 @@ void readDescription(QXmlStreamReader& xml, Release& release)
         } else if (xml.name() == u"ul"_s || xml.name() == u"ol"_s) {
             ReleaseGroup group{.heading = std::exchange(heading, QString()), .items = {}};
             while (xml.readNextStartElement()) {
-                group.items.append(
-                    xml.readElementText(QXmlStreamReader::IncludeChildElements).simplified());
+                group.items.append(xml.readElementText(QXmlStreamReader::IncludeChildElements).simplified());
             }
             release.groups.append(group);
         } else {

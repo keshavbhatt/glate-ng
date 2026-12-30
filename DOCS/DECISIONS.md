@@ -280,4 +280,8 @@ one module.
 edited here. Mood Refined, brand `#1C71D8` (`#62A0EA` on dark). Questions, forms and messages open
 as sheets inside the window. The screens follow the mocks in `DOCS/mocks`, approved 2026-12-30.
 
-**Consequences.** The build needs Qt's private GUI headers and `libxkbcommon-dev`.
+**Consequences.** The build needs Qt's private GUI headers and `libxkbcommon-dev`. `ThemeController`,
+`AppTheme`, `ShellStyle` and `ShellIcons` are gone; `modules/AppChrome` only draws the optional title
+bar. Glyphs the module lacks are in `src/icons/glyphs`. `src/` is built as `glate_app`, so
+`tests/tst_guards.cpp` opens the real window and every sheet in six looks and runs the module's
+guards on them; with `GLATE_GRAB_DIR` set it saves a picture of each.

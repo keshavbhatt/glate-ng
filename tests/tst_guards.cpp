@@ -66,24 +66,32 @@ constexpr Look kLooks[] = {
     {.name = "wide", .theme = tk::ui::Theme::Dark, .text = 1.1, .window = {1920, 1040}},
 };
 
-const auto kSource =
-    QStringLiteral("The museum opens at nine.\nTickets are sold at the entrance.\n\nThe last guided tour "
-                   "starts at four in the afternoon and takes about an hour.");
-const auto kResult =
-    QStringLiteral("Le musée ouvre à neuf heures.\nLes billets sont vendus à l'entrée.\n\nLa "
-                   "dernière visite guidée commence à 16 heures et dure environ une heure.");
+QString source()
+{
+    return QStringLiteral(
+        "The museum opens at nine.\nTickets are sold at the entrance.\n\nThe last guided tour "
+        "starts at four in the afternoon and takes about an hour.");
+}
+
+QString result()
+{
+    return QStringLiteral("Le musée ouvre à neuf heures.\nLes billets sont vendus à l'entrée.\n\nLa "
+                          "dernière visite guidée commence à 16 heures et dure environ une heure.");
+}
 
 QHash<QString, QString> names()
 {
-    return {{QStringLiteral("ar"), QStringLiteral("Arabic")},
-            {QStringLiteral("bn"), QStringLiteral("Bengali")},
-            {QStringLiteral("fr"), QStringLiteral("French")},
-            {QStringLiteral("de"), QStringLiteral("German")},
-            {QStringLiteral("it"), QStringLiteral("Italian")},
-            {QStringLiteral("pl"), QStringLiteral("Polish")},
-            {QStringLiteral("pt"), QStringLiteral("Portuguese (Portugal, Brazil)")},
-            {QStringLiteral("es"), QStringLiteral("Spanish")},
-            {QStringLiteral("zh-CN"), QStringLiteral("Chinese (Simplified)")}};
+    return {
+        {QStringLiteral("ar"), QStringLiteral("Arabic")},
+        {QStringLiteral("bn"), QStringLiteral("Bengali")},
+        {QStringLiteral("fr"), QStringLiteral("French")},
+        {QStringLiteral("de"), QStringLiteral("German")},
+        {QStringLiteral("it"), QStringLiteral("Italian")},
+        {QStringLiteral("pl"), QStringLiteral("Polish")},
+        {QStringLiteral("pt"), QStringLiteral("Portuguese (Portugal, Brazil)")},
+        {QStringLiteral("es"), QStringLiteral("Spanish")},
+        {QStringLiteral("zh-CN"), QStringLiteral("Chinese (Simplified)")},
+    };
 }
 
 } // namespace
@@ -153,7 +161,7 @@ private:
         checkSheet(what);
     }
 
-    QAction* menuItem(const QString& name) const
+    [[nodiscard]] QAction* menuItem(const QString& name) const
     {
         for (QAction* action : m_window->actions()) {
             if (action->text().startsWith(name)) {
@@ -173,8 +181,8 @@ private:
             record.from = QStringLiteral("English");
             record.to =
                 i % 3 == 0 ? QStringLiteral("Portuguese (Portugal, Brazil)") : QStringLiteral("French");
-            record.src1 = i % 2 == 0 ? kSource : QStringLiteral("Where can I leave my luggage?");
-            record.src2 = i % 2 == 0 ? kResult : QStringLiteral("Où puis-je laisser mes bagages ?");
+            record.src1 = i % 2 == 0 ? source() : QStringLiteral("Where can I leave my luggage?");
+            record.src2 = i % 2 == 0 ? result() : QStringLiteral("Où puis-je laisser mes bagages ?");
             record.when = QDateTime::currentDateTime().addSecs(-3600LL * 9 * i);
             record.offline = i % 4 == 0;
             history->restore(record);
@@ -217,9 +225,9 @@ private:
     {
         auto* view = m_window->findChild<MainView*>();
         check(m_window.get(), QStringLiteral("main-first"));
-        view->src1->setPlainText(kSource);
+        view->src1->setPlainText(source());
         view->clearState();
-        view->src2->setPlainText(kResult);
+        view->src2->setPlainText(result());
         check(m_window.get(), QStringLiteral("main-result"));
         view->setCaption(
             QStringLiteral("Google is limiting requests, so this was translated on this computer"));
@@ -242,10 +250,12 @@ private:
         auto* settings = m_window->findChild<Settings*>();
         glate::voices::setVoice(QStringLiteral("pt"), QStringLiteral("pt-BR/female"));
         glate::voices::setVoice(QStringLiteral("pl"), QStringLiteral("male"));
-        for (const auto& [page, name] : {std::pair{Settings::Translation, "settings-translation"},
-                                         std::pair{Settings::QuickTranslate, "settings-quick"},
-                                         std::pair{Settings::Appearance, "settings-appearance"},
-                                         std::pair{Settings::General, "settings-general"}}) {
+        for (const auto& [page, name] : {
+                 std::pair{Settings::Translation, "settings-translation"},
+                 std::pair{Settings::QuickTranslate, "settings-quick"},
+                 std::pair{Settings::Appearance, "settings-appearance"},
+                 std::pair{Settings::General, "settings-general"},
+             }) {
             settings->open(m_window.get(), page);
             checkSheet(QString::fromLatin1(name));
         }
@@ -255,8 +265,14 @@ private:
 
     void shell()
     {
-        for (const char* name : {"Keyboard shortcuts", "What's new", "Report a problem", "About Glate",
-                                 "More apps from Ktechpit", "Account"}) {
+        for (const char* name : {
+                 "Keyboard shortcuts",
+                 "What's new",
+                 "Report a problem",
+                 "About Glate",
+                 "More apps from Ktechpit",
+                 "Account",
+             }) {
             QAction* item = menuItem(QString::fromLatin1(name));
             QVERIFY2(item != nullptr, name);
             item->trigger();
@@ -276,16 +292,16 @@ private:
         open(nothing, QStringLiteral("history-none"));
         open(new HistorySheet(fill(&keep, 0)), QStringLiteral("history-empty"));
 
-        const QStringList from = kSource.split(u'\n');
-        const QStringList to = kResult.split(u'\n');
+        const QStringList from = source().split(u'\n');
+        const QStringList to = result().split(u'\n');
         QList<QStringList> lines;
         for (int i = 0; i < from.size(); ++i) {
             lines.append({to.at(i), from.at(i)});
         }
         open(new LineByLine(lines, QStringLiteral("English"), QStringLiteral("French")),
              QStringLiteral("line-by-line"));
-        open(new Share(kResult, QStringLiteral("fr")), QStringLiteral("share"));
-        auto* audio = new AudioExportDialog(kResult, QStringLiteral("pt"));
+        open(new Share(result(), QStringLiteral("fr")), QStringLiteral("share"));
+        auto* audio = new AudioExportDialog(result(), QStringLiteral("pt"));
         audio->open(m_window.get());
         check(m_window.get(), QStringLiteral("audio"));
         audio->findChild<tk::ui::Switch*>()->setChecked(true);
@@ -312,7 +328,7 @@ private:
 
         ModelStore empty(m_dir.filePath(QStringLiteral("none")));
         ModelManager lost(&empty, QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("none.json"))));
-        QSignalSpy failed(&lost, &ModelManager::catalogFailed);
+        const QSignalSpy failed(&lost, &ModelManager::catalogFailed);
         (new OfflineModelsDialog(&lost, &empty, names()))->open(m_window.get());
         QTRY_VERIFY(!failed.isEmpty());
         checkSheet(QStringLiteral("languages-failed"));
@@ -322,13 +338,17 @@ private:
     {
         auto* manager = m_window->findChild<AccountLicenseManager*>();
         using Feature = LicenseService::Feature;
-        for (const auto& [feature, name] :
-             {std::pair{Feature::Offline, "pro-offline"}, std::pair{Feature::Audio, "pro-audio"},
-              std::pair{Feature::Link, "pro-link"}, std::pair{Feature::ReadAloud, "pro-read"}}) {
+        for (const auto& [feature, name] : {
+                 std::pair{Feature::Offline, "pro-offline"},
+                 std::pair{Feature::Audio, "pro-audio"},
+                 std::pair{Feature::Link, "pro-link"},
+                 std::pair{Feature::ReadAloud, "pro-read"},
+             }) {
             open(new ProQuestion(feature, manager), QString::fromLatin1(name));
         }
         open(new PlansSheet(manager), QStringLiteral("plans"));
 
+        const Status none;
         Status trial;
         trial.evaluationActive = true;
         trial.evaluationDaysRemaining = 12;
@@ -341,10 +361,13 @@ private:
         Status until = lifetime;
         until.licenseType = QStringLiteral("yearly");
         until.expiryTimestamp = QDateTime::currentDateTime().addDays(200).toSecsSinceEpoch();
-        for (const auto& [status, name] :
-             {std::pair{Status{}, "account-free"}, std::pair{trial, "account-trial"},
-              std::pair{lifetime, "account-forever"}, std::pair{until, "account-until"},
-              std::pair{failed, "account-failed"}}) {
+        for (const auto& [status, name] : {
+                 std::pair{none, "account-free"},
+                 std::pair{trial, "account-trial"},
+                 std::pair{lifetime, "account-forever"},
+                 std::pair{until, "account-until"},
+                 std::pair{failed, "account-failed"},
+             }) {
             open(new AccountSheet(manager, status), QString::fromLatin1(name));
         }
     }
@@ -375,14 +398,14 @@ private Q_SLOTS:
     void guards_data()
     {
         QTest::addColumn<int>("look");
-        for (int i = 0; i < int(std::size(kLooks)); ++i) {
-            QTest::newRow(kLooks[i].name) << i;
+        for (int i = 0; const Look& look : kLooks) {
+            QTest::newRow(look.name) << i++;
         }
     }
 
     void guards()
     {
-        QFETCH(int, look);
+        QFETCH(const int, look);
         const Look& now = kLooks[look];
         m_where = QString::fromLatin1(now.name);
         m_faults.clear();
@@ -411,9 +434,9 @@ private Q_SLOTS:
     {
         using namespace glate;
         QSettings settings;
-        const int polish = int(voices::languages().indexOf(QStringLiteral("pl")));
+        const auto polish = voices::languages().indexOf(QStringLiteral("pl"));
         QVERIFY(polish > 0);
-        settings.setValue(QStringLiteral("voiceGender"), 2 + 2 * polish + 1);
+        settings.setValue(QStringLiteral("voiceGender"), (2 * polish) + 3);
         voices::migrate();
         QCOMPARE(voices::voiceFor(QStringLiteral("pl")).gender, QStringLiteral("male"));
         QCOMPARE(voices::voiceFor(QStringLiteral("fr")).gender, QStringLiteral("female"));
@@ -438,7 +461,7 @@ private Q_SLOTS:
         auto* sheet = new OfflineModelsDialog(&manager, &store, names());
         sheet->open(&window);
         const auto action = [sheet](const char* code) -> QPushButton* {
-            for (auto* row :
+            for (const auto* row :
                  sheet->findChildren<QWidget*>(QStringLiteral("language_") + QLatin1String(code))) {
                 if (!row->isHidden()) {
                     return row->findChild<QPushButton*>(QStringLiteral("action"));

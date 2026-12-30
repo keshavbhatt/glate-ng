@@ -9,3 +9,6 @@ Checks: >
   -readability-function-cognitive-complexity,
   -bugprone-unchecked-optional-access,
   -readability-identifier-naming
+# The tests that open the app's window include headers of the older code, which is not held to
+# these checks (ADR-002).
+HeaderFilterRegex: '/(tests|modules/(OfflineTranslation|AppShell|GlobalShortcut))/'

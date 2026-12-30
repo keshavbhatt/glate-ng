@@ -43,7 +43,7 @@ TitleBarController *install(QWidget *w, const Config &cfg) {
 
 namespace {
 
-// True for dialogs we should NOT decorate — native/system dialogs that must keep
+// True for dialogs we should NOT decorate: native/system dialogs that must keep
 // their own behaviour (the file picker routes through the XDG portal in a
 // sandbox, message boxes auto-size, etc.).
 bool isSystemDialog(QWidget *w) {
@@ -90,7 +90,7 @@ protected:
     cfg.icon = w->windowIcon();
     install(w, cfg);
 
-    // Toggling the frameless flag on an already-created window hides it — re-show
+    // Toggling the frameless flag on an already-created window hides it: re-show
     // (the marker stops this re-entering). One brief flicker on first open.
     w->setVisible(true);
     return false;

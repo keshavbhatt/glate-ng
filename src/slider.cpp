@@ -1,5 +1,6 @@
-#include "ShellIcons.h"
 #include "slider.h"
+
+#include <tk/ui/icons.h>
 
 #include <QDesktopServices>
 #include <QFile>
@@ -9,8 +10,8 @@
 
 Slider::Slider(QWidget *parent) : QWidget(parent), ui(new Ui::Slider) {
   ui->setupUi(this);
-  glate::shell::icons::bind(ui->prev, QStringLiteral("previous"));
-  glate::shell::icons::bind(ui->next, QStringLiteral("next"));
+  ui->prev->setIcon(tk::ui::icons::themed(QStringLiteral("chevron-left")));
+  ui->next->setIcon(tk::ui::icons::themed(QStringLiteral("chevron-right")));
   setWindowTitle(tr("Glate | Welcome"));
   { auto *_esc = new QShortcut(Qt::Key_Escape, this); connect(_esc, &QShortcut::activated, this, [this]{ close(); }); }
   /*  Set Global variables here
@@ -91,11 +92,11 @@ void Slider::reset() {
 void Slider::updateStopButton() {
   if (timer->isActive()) {
     ui->stop->setToolTip("Stop");
-    glate::shell::icons::bind(ui->stop, QStringLiteral("stop"));
+    ui->stop->setIcon(tk::ui::icons::themed(QStringLiteral("square")));
   }
   if (timer->isActive() == false) {
     ui->stop->setToolTip("Play");
-    glate::shell::icons::bind(ui->stop, QStringLiteral("play"));
+    ui->stop->setIcon(tk::ui::icons::themed(QStringLiteral("play")));
   }
 }
 

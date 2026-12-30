@@ -4,45 +4,5 @@
         <file>icons/app/icon-128.png</file>
         <file>icons/app/icon-256.png</file>
         <file>icons/app/icon-512.png</file>
-        <file>icons/ui/about.svg</file>
-        <file>icons/ui/account.svg</file>
-        <file>icons/ui/alert.svg</file>
-        <file>icons/ui/auto.svg</file>
-        <file>icons/ui/bug.svg</file>
-        <file>icons/ui/chevron-down.svg</file>
-        <file>icons/ui/chevron-right.svg</file>
-        <file>icons/ui/close.svg</file>
-        <file>icons/ui/code.svg</file>
-        <file>icons/ui/copy.svg</file>
-        <file>icons/ui/external-link.svg</file>
-        <file>icons/ui/file-text.svg</file>
-        <file>icons/ui/folder.svg</file>
-        <file>icons/ui/globe.svg</file>
-        <file>icons/ui/heart.svg</file>
-        <file>icons/ui/help.svg</file>
-        <file>icons/ui/history.svg</file>
-        <file>icons/ui/keyboard.svg</file>
-        <file>icons/ui/laptop.svg</file>
-        <file>icons/ui/line-by-line.svg</file>
-        <file>icons/ui/link.svg</file>
-        <file>icons/ui/loader.svg</file>
-        <file>icons/ui/mail-plus.svg</file>
-        <file>icons/ui/mail.svg</file>
-        <file>icons/ui/next.svg</file>
-        <file>icons/ui/paste.svg</file>
-        <file>icons/ui/play.svg</file>
-        <file>icons/ui/previous.svg</file>
-        <file>icons/ui/refresh.svg</file>
-        <file>icons/ui/settings.svg</file>
-        <file>icons/ui/share.svg</file>
-        <file>icons/ui/sparkles.svg</file>
-        <file>icons/ui/star.svg</file>
-        <file>icons/ui/stop.svg</file>
-        <file>icons/ui/swap.svg</file>
-        <file>icons/ui/translate.svg</file>
-        <file>icons/ui/type.svg</file>
-        <file>icons/ui/volume.svg</file>
-        <file>icons/ui/check.svg</file>
-        <file>icons/ui/minus.svg</file>
     </qresource>
 </RCC>

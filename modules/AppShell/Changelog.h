@@ -20,8 +20,8 @@ struct ReleaseGroup
 struct Release
 {
     QString version;
-    QString date;        // yyyy-MM-dd, may be empty
-    QString intro;       // the first paragraph
+    QString date;  // yyyy-MM-dd, may be empty
+    QString intro; // the first paragraph
     QList<ReleaseGroup> groups;
 };
 

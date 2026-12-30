@@ -1,6 +1,5 @@
 #include "TitleBarController.h"
 
-#include "AppTheme.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -22,7 +21,7 @@
 //
 // A toolkit-independent minimize / maximize-restore / close button. Paints its
 // own glyph from the active palette (so it follows light/dark themes and looks
-// crisp at any DPI) with a rounded hover highlight — red for close. No Q_OBJECT
+// crisp at any DPI) with a rounded hover highlight: red for close. No Q_OBJECT
 // needed: it only reuses QAbstractButton's clicked() signal.
 class WinControlButton : public QAbstractButton {
 public:
@@ -126,10 +125,9 @@ protected:
   void paintEvent(QPaintEvent *) override {
     QPainter p(this);
     // A slightly stronger variant of the inside divider so the window edge stays
-    // distinct against a neighbouring window. Single source of truth:
-    // AppTheme::windowBorderColor. Picked by window lightness to track the theme.
+    // distinct against a neighbouring window. Picked by window lightness to follow the theme.
     const bool dark = palette().color(QPalette::Window).lightnessF() < 0.5;
-    QPen pen(AppTheme::windowBorderColor(dark));
+    QPen pen(dark ? QColor(0x38, 0x38, 0x38) : QColor(0xcb, 0xce, 0xd2));
     pen.setWidth(1); // hairline
     pen.setCosmetic(true);
     p.setPen(pen);
@@ -177,7 +175,7 @@ TitleBarController::TitleBarController(QWidget *window,
   buildStrip();
 
   // Resize hit-testing needs to see mouse movement anywhere over the window
-  // (including over child widgets) — filter at the application level, scoped to
+  // (including over child widgets): filter at the application level, scoped to
   // this window. Move/double-click are handled via the strip filter.
   qApp->installEventFilter(this);
   m_strip->installEventFilter(this);
@@ -222,7 +220,7 @@ void TitleBarController::buildStrip() {
     connect(m_minBtn, &QAbstractButton::clicked, m_window,
             &QWidget::showMinimized);
   }
-  // Only offer maximize on a resizable window — a fixed-size dialog can't use it.
+  // Only offer maximize on a resizable window: a fixed-size dialog can't use it.
   const bool resizable = m_window->maximumWidth() >= QWIDGETSIZE_MAX &&
                          m_window->maximumHeight() >= QWIDGETSIZE_MAX;
   if (m_cfg.showMaximize && resizable) {
@@ -243,7 +241,7 @@ void TitleBarController::buildStrip() {
     m_titleLabel->setObjectName(QStringLiteral("AppChromeTitleLabel"));
     strip->setCenteredLabel(m_titleLabel);
     // Keep it under the icon/controls so a long title is overpainted by them
-    // rather than spilling across — short titles still show centred.
+    // rather than spilling across: short titles still show centred.
     m_titleLabel->lower();
   }
 
@@ -261,7 +259,7 @@ void TitleBarController::buildStrip() {
     outer->addWidget(m_strip);
     outer->addWidget(content, 1);
     // The strip eats client-area height the dialog's preset size didn't allow
-    // for — grow the window so content isn't clipped. Idempotent (the target is
+    // for: grow the window so content isn't clipped. Idempotent (the target is
     // content+strip, so it won't creep across re-opens/saved geometry).
     const int needed =
         content->sizeHint().height() + m_strip->sizeHint().height();
@@ -275,7 +273,7 @@ void TitleBarController::buildStrip() {
 void TitleBarController::updateBorder() {
   if (!m_border)
     return;
-  // No edge while maximized/fullscreen — the window is flush with the screen.
+  // No edge while maximized/fullscreen: the window is flush with the screen.
   const bool framed = !m_window->isMaximized() && !m_window->isFullScreen();
   m_border->setVisible(framed);
   if (framed) {
@@ -371,7 +369,7 @@ bool TitleBarController::eventFilter(QObject *obj, QEvent *event) {
   }
 
   // Drop any resize-cursor override when the pointer leaves the window or the
-  // window loses focus (e.g. a dialog opens) — otherwise it can get stuck.
+  // window loses focus (e.g. a dialog opens): otherwise it can get stuck.
   if (obj == m_window &&
       (t == QEvent::WindowDeactivate || t == QEvent::Leave)) {
     clearResizeCursor();
@@ -393,7 +391,7 @@ bool TitleBarController::eventFilter(QObject *obj, QEvent *event) {
       if (QWindow *wh = m_window->windowHandle()) {
         // The strip sits at the top of the window, so its top edge (and top
         // corners) overlap the window's resize band. A press there must resize,
-        // not move — otherwise the resize cursor shown on that band would
+        // not move: otherwise the resize cursor shown on that band would
         // misleadingly drag the window instead of resizing it.
         const Qt::Edges edges = edgesAt(me->globalPosition().toPoint());
         if (edges) {

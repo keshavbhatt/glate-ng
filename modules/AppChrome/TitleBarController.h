@@ -16,7 +16,7 @@ class WinControlButton;
 // Runtime engine behind WindowChrome::install(). Builds the title bar strip
 // (mounted via QMainWindow::setMenuWidget) and the event filters implementing
 // window move / resize / state. Created by WindowChrome::install and parented to
-// the window — not meant to be constructed directly.
+// the window: not meant to be constructed directly.
 class TitleBarController : public QObject {
   Q_OBJECT
 public:

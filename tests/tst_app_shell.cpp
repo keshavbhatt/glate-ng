@@ -134,8 +134,9 @@ private Q_SLOTS:
 
     void issueUrlCarriesTitleAndBody()
     {
-        const QUrl url = issueUrl(QUrl(u"https://github.com/o/r/issues/new"_s),
-                                  {.title = u"  C++ broke "_s, .description = u"Steps"_s, .details = u"App 1"_s});
+        const QUrl url =
+            issueUrl(QUrl(u"https://github.com/o/r/issues/new"_s),
+                     {.title = u"  C++ broke "_s, .description = u"Steps"_s, .details = u"App 1"_s});
         const QUrlQuery query(url);
         QCOMPARE(url.host(), u"github.com"_s);
         QCOMPARE(query.queryItemValue(u"title"_s, QUrl::FullyDecoded), u"C++ broke"_s);
@@ -145,8 +146,9 @@ private Q_SLOTS:
 
     void aLongReportKeepsItsDetails()
     {
-        const QUrl url = issueUrl(QUrl(u"https://github.com/o/r/issues/new"_s),
-                                  {.title = u"T"_s, .description = QString(9000, u'\u0416'), .details = u"App 1"_s});
+        const QUrl url =
+            issueUrl(QUrl(u"https://github.com/o/r/issues/new"_s),
+                     {.title = u"T"_s, .description = QString(9000, u'\u0416'), .details = u"App 1"_s});
         QVERIFY(url.toString(QUrl::FullyEncoded).size() < 7000);
         QVERIFY(QUrlQuery(url).queryItemValue(u"body"_s, QUrl::FullyDecoded).endsWith(u"App 1"_s));
     }
