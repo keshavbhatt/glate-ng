@@ -74,7 +74,7 @@
   const bad = (title, text, actions) => d.empty({ kind: "bad", icon: "circle-alert", title, text, actions });
 
   /* ---- menus ---- */
-  const MENU = () => [{ t: "Settings", icon: "settings", key: "Ctrl+," }, { t: "Offline languages...", icon: "laptop" }, { t: "Account", icon: "user", key: free() ? "Free" : "12 days left" }, "-",
+  const MENU = () => [{ t: "Settings", icon: "settings", key: "Ctrl+," }, { t: "Offline languages...", icon: "laptop" }, { t: "Account", icon: "user", key: free() ? "Free" : "" }, "-",
     { t: "Welcome tour", icon: "sparkles" }, { t: "Keyboard shortcuts", icon: "keyboard", key: "F1" }, { t: "What's new", icon: "newspaper" }, { t: "Report a problem", icon: "bug" }, { t: "Open log folder", icon: "folder" }, { t: "Donate", icon: "heart" }, { t: "About Glate", icon: "info" }, { t: "More apps from Ktechpit", icon: "layout-grid" }, "-", { t: "Quit", icon: "power", key: "Ctrl+Q" }];
   const pop = (under, html, lead) => `<div class="gl-pop" data-under="${under}"${lead ? " data-lead" : ""}>${html}</div>`;
 

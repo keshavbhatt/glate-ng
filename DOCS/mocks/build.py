@@ -50,7 +50,7 @@ PAGES = [
         PRO_LABEL]),
     ("menus", "help-menu.html", "Menus", "Main menu and tray menu", [
         "One main menu in place of four buttons and the Help menu.",
-        "<b>Changed 2026-12-31:</b> where things stand is at the right of Account again: 12 days left, Free, Forever or Until a date. The studio standard asks for it; taking it out was a mistake."]),
+        "<b>Changed 2026-12-31:</b> at the right of Account the menu says Free, Forever or Until a date. During the trial it says nothing: the days left are only in Account (your word)."]),
     ("account", "plans.html", "Account and Pro", "Trial, Free, Pro, what Pro adds, the questions", [
         "The shared Account sheet and wording. What Pro adds has two columns, Free and Pro; the trial is in Account.",
         "The trial stays 15 days, as now.",
