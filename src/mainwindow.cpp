@@ -64,39 +64,51 @@ constexpr int kWelcomeTranslations = 3;
 constexpr auto kLastSourceKey = "translation/lastSource";
 constexpr auto kTranslationCountKey = "shell/translationCount";
 
-// A message stands just above the tools of the texts, and its shadow reaches over them: there it
-// would take the presses meant for them.
-class ToastTrim : public QObject {
+// A message stands just above the tools of the texts, and its shadow reaches over them: what is
+// pressed there is meant for the tool below.
+class ShadowPasses : public QObject {
 public:
-  ToastTrim(QWidget *window, const QList<QWidget *> &bars) : QObject(window), m_bars(bars) {
+  explicit ShadowPasses(QWidget *window) : QObject(window), m_window(window) {
     window->installEventFilter(this);
   }
 
 protected:
   bool eventFilter(QObject *watched, QEvent *event) override {
-    if (event->type() == QEvent::ChildPolished) {
-      auto *host = qobject_cast<QWidget *>(static_cast<QChildEvent *>(event)->child());
-      if (host != nullptr && host->objectName() == QLatin1String("toastHost")) {
-        host->installEventFilter(this);
-        trim(host);
+    if (watched == m_window) {
+      if (event->type() == QEvent::ChildPolished) {
+        QObject *child = static_cast<QChildEvent *>(event)->child();
+        if (child->objectName() == QLatin1String("toastHost"))
+          child->installEventFilter(this);
       }
-    } else if (watched != parent() &&
-               (event->type() == QEvent::Move || event->type() == QEvent::Resize)) {
-      trim(static_cast<QWidget *>(watched));
+      return false;
     }
-    return false;
+    const QEvent::Type type = event->type();
+    if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonRelease &&
+        type != QEvent::MouseButtonDblClick)
+      return false;
+    auto *host = static_cast<QWidget *>(watched);
+    const auto *mouse = static_cast<QMouseEvent *>(event);
+    if (type != QEvent::MouseButtonRelease) {
+      if (host->childAt(mouse->position().toPoint()) != nullptr)
+        return false; // the message itself
+      host->setAttribute(Qt::WA_TransparentForMouseEvents);
+      m_below = m_window->childAt(m_window->mapFromGlobal(mouse->globalPosition().toPoint()));
+      host->setAttribute(Qt::WA_TransparentForMouseEvents, false);
+    }
+    if (m_below == nullptr)
+      return false;
+    QMouseEvent passed(type, m_below->mapFromGlobal(mouse->globalPosition()),
+                       mouse->globalPosition(), mouse->button(), mouse->buttons(),
+                       mouse->modifiers());
+    QApplication::sendEvent(m_below, &passed);
+    if (type == QEvent::MouseButtonRelease)
+      m_below = nullptr;
+    return true;
   }
 
 private:
-  void trim(QWidget *host) const {
-    QRegion seen(host->rect());
-    for (const QWidget *bar : m_bars)
-      if (bar->isVisible())
-        seen -= QRect(host->mapFromGlobal(bar->mapToGlobal(QPoint())), bar->size());
-    host->setMask(seen);
-  }
-
-  QList<QWidget *> m_bars;
+  QWidget *m_window;
+  QPointer<QWidget> m_below;
 };
 }
 
@@ -141,7 +153,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
   connect(shortcut, &QShortcut::activated, ui->translate, &QAbstractButton::click);
   connect(ui->translate, &QAbstractButton::clicked, this, &MainWindow::translate_clicked);
   setMinimumSize(720, 460);
-  new ToastTrim(this, {ui->translate->parentWidget(), ui->copy->parentWidget()});
+  new ShadowPasses(this);
 
   ui->src1->installEventFilter(this);
   for (const QTextEdit *box : {ui->src1, ui->src2})

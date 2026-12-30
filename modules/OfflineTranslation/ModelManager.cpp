@@ -23,6 +23,16 @@ QNetworkRequest requestFor(const QUrl& url)
     return request;
 }
 
+// In words for the user; Qt's own go to the log.
+QString reasonOf(const QNetworkReply& reply)
+{
+    qWarning("offline models: request failed with %d, %s", static_cast<int>(reply.error()),
+             qUtf8Printable(reply.url().host()));
+    const int status = reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    return status == 0 ? ModelManager::tr("No connection to the server")
+                       : ModelManager::tr("The server answered with an error (%1)").arg(status);
+}
+
 } // namespace
 
 struct ModelManager::Download
@@ -105,7 +115,7 @@ void ModelManager::refreshCatalog()
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();
         if (reply->error() != QNetworkReply::NoError) {
-            Q_EMIT catalogFailed(reply->errorString());
+            Q_EMIT catalogFailed(reasonOf(*reply));
             return;
         }
         const QByteArray body = reply->read(kCatalogLimitBytes);
@@ -287,7 +297,7 @@ void ModelManager::onFileFinished()
         return;
     }
     if (reply->error() != QNetworkReply::NoError) {
-        finishActive(reply->errorString());
+        finishActive(reasonOf(*reply));
         return;
     }
     if (download.fileBytes != file.size || download.hash.result().toHex() != file.sha256) {

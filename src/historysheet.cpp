@@ -13,6 +13,17 @@
 
 using namespace tk::ui;
 
+namespace {
+
+// "Portuguese" for "Portuguese (Portugal, Brazil)": the row is for the texts. The two kinds of
+// Chinese keep theirs.
+QString shortName(const QString &language) {
+  return language.startsWith(QLatin1String("Chinese")) ? language
+                                                       : language.section(QStringLiteral(" ("), 0, 0);
+}
+
+} // namespace
+
 HistorySheet::HistorySheet(History *history, QWidget *parent)
     : ListSheet(tr("History"), 780, 540, parent), m_history(history) {
   setObjectName(QStringLiteral("historySheet"));
@@ -112,7 +123,7 @@ QWidget *HistorySheet::makeRow(int index) {
   const HistoryRecord &record = m_shown.at(index);
   auto *row = new ListRow(record.src1.simplified());
   row->setNote(record.src2.simplified());
-  row->setMeta(tr("%1 to %2").arg(record.from, record.to) + QStringLiteral("  ") +
+  row->setMeta(tr("%1 to %2").arg(shortName(record.from), shortName(record.to)) + QStringLiteral("  ") +
                whenText(record.when));
   if (record.offline)
     row->setBadge(tr("Offline"), BadgeKind::Neutral);

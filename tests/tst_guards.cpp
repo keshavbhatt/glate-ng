@@ -869,19 +869,17 @@ private Q_SLOTS:
         view->src1->undo();
         QCOMPARE(view->src1->toPlainText(), QStringLiteral("typed by hand"));
 
-        // A message above the tools leaves every one of them to the pointer.
-        tk::ui::showToast(m_window.get(),
-                          QStringLiteral("A message that is long enough to reach over both sides"));
-        QTest::qWait(50);
-        for (const QWidget* tool :
-             {static_cast<QWidget*>(view->translate), static_cast<QWidget*>(view->copy)}) {
-            if (tool->isVisible()) {
-                QCOMPARE(m_window->childAt(tool->mapTo(m_window.get(), tool->rect().center())), tool);
-            }
-        }
-
         view->src1->selectAll();
         QVERIFY(view->play1->toolTip().contains(QStringLiteral("selection")));
+
+        // The shadow of a message lies over the tools, and lets a press through.
+        const QPoint middle = view->translate->mapTo(m_window.get(), view->translate->rect().center());
+        const QSignalSpy pressed(view->translate, &QPushButton::clicked);
+        tk::ui::showToast(m_window.get(), QStringLiteral("Ready to translate offline"));
+        QTest::qWait(50);
+        QVERIFY(m_window->childAt(middle) != view->translate);
+        QTest::mouseClick(m_window->windowHandle(), Qt::LeftButton, {}, middle);
+        QCOMPARE(pressed.count(), 1);
         m_window.reset();
     }
 
@@ -900,7 +898,7 @@ private Q_SLOTS:
         });
         QVERIFY(add != buttons.end());
         (*add)->click();
-        auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+        const auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
         QVERIFY(menu != nullptr);
         for (const Qt::Key key : {Qt::Key_G, Qt::Key_E, Qt::Key_R, Qt::Key_M}) {
             QTest::keyClick(menu->windowHandle(), key);
