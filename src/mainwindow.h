@@ -16,7 +16,6 @@
 #include "request.h"
 #include "settings.h"
 #include "sharewidget.h"
-#include "slider.h"
 #include "systemtraymanager.h"
 #include "ttsdownloader.h"
 #include "AccountLicenseManager.h"
@@ -104,6 +103,7 @@ private slots:
   // App shell (modules/AppShell): help menu, offline indicator, first run.
   void initShell();
   void showTour();
+  void tryExample();
   QStringList diagnosticsLines() const;
   void refreshMark();
   void updateOfflineCaption();
@@ -142,7 +142,6 @@ private:
   Settings *m_settingsWidget = nullptr;
   History *m_historyWidget = nullptr;
   glate::shortcut::GlobalShortcut *m_globalShortcut = nullptr;
-  Slider *m_slider = nullptr;
   SystemTrayManager *m_trayManager = nullptr;
 
   bool m_forceQuit = false;

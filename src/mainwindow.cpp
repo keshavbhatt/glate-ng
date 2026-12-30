@@ -14,6 +14,7 @@
 #include "audioexportdialog.h"
 #include "historysheet.h"
 #include "planscomparisiondialog.h"
+#include "toursheet.h"
 #include "voices.h"
 #include "mainview.h"
 #include "utils.h"
@@ -1017,17 +1018,25 @@ QString MainWindow::getLangCode(const QString &langName) const {
 void MainWindow::on_menu_clicked() { tk::ui::popUnder(m_menu, ui->menu); }
 
 void MainWindow::showTour() {
-  if (m_slider == nullptr) {
-    m_slider = new Slider(this);
-    m_slider->setWindowTitle(QApplication::applicationName() +
-                             "  Introduction");
-    m_slider->setWindowFlag(Qt::Dialog);
-    m_slider->setMinimumSize(680, 420);
-  }
-  if (m_slider->isVisible() == false) {
-    m_slider->showNormal();
-    m_slider->start();
-  }
+  auto *tour = new TourSheet(m_globalShortcut, !ui->src1->document()->isEmpty(),
+                             glate::offline::TranslationEngine::isAvailable());
+  connect(tour, &TourSheet::exampleRequested, this, &MainWindow::tryExample);
+  connect(tour, &TourSheet::keysRequested, this,
+          [this, tour] { m_settingsWidget->open(this, Settings::QuickTranslate, tour); });
+  connect(tour, &TourSheet::voicesRequested, this,
+          [this, tour] { m_settingsWidget->open(this, Settings::Translation, tour); });
+  connect(tour, &TourSheet::languagesRequested, this, [this] { showOfflineLanguages(); });
+  connect(tour, &TourSheet::accepted, ui->src1, qOverload<>(&QWidget::setFocus));
+  tour->open(this);
+}
+
+// In a language other than the one it is translated to.
+void MainWindow::tryExample() {
+  ui->lang1->setCurrentIndex(0); // Auto Detect
+  ui->src1->setPlainText(getTransLang() == QLatin1String("en")
+                             ? QStringLiteral("Le musée ouvre à neuf heures.")
+                             : QStringLiteral("The museum opens at nine."));
+  translate_clicked();
 }
 
 
@@ -1508,7 +1517,7 @@ void MainWindow::updateWelcomeCard() {
 //   GLATE_DEBUG_OFFLINE=0|1            offline mode on or off for this run
 //   GLATE_DEBUG_OPEN=settings|history|linebyline|offline|share|audio|about|account|
 //                    whatsnew|bugreport|shortcuts|credits|moreapps|helpmenu|
-//                    error|plans|pro|restart; settings-1 to settings-3 open its other pages
+//                    error|plans|pro|tour|restart; settings-1 to settings-3 open its other pages
 //   GLATE_DEBUG_GRAB=<png>[,<seconds>] saves the opened screen (or the main
 //                                      window) after the delay, then quits
 
@@ -1564,6 +1573,8 @@ void MainWindow::debugRun() {
       }
       else if (open == QStringLiteral("account"))
         openAccount();
+      else if (open == QStringLiteral("tour"))
+        showTour();
       else if (open == QStringLiteral("plans"))
         showSheet(new PlansSheet(m_licenseManager));
       else if (open == QStringLiteral("pro"))

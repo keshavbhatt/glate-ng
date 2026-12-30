@@ -101,7 +101,7 @@ Settings::~Settings() = default;
 
 SettingsSheet *Settings::sheet() const { return m_sheet; }
 
-void Settings::open(QWidget *window, Page page) {
+void Settings::open(QWidget *window, Page page, Sheet *over) {
   if (m_sheet != nullptr) {
     m_sheet->setCurrentPage(page);
     return;
@@ -114,7 +114,10 @@ void Settings::open(QWidget *window, Page page) {
   buildGeneral(m_sheet->addPage(QStringLiteral("settings"), tr("General")));
   showRestartNotes();
   m_sheet->setCurrentPage(page);
-  m_sheet->open(window);
+  if (over != nullptr)
+    m_sheet->openOver(over);
+  else
+    m_sheet->open(window);
 }
 
 // ── Translation ─────────────────────────────────────────────────────────────

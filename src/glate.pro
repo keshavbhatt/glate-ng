@@ -40,7 +40,6 @@ SOURCES += \
         request.cpp \
         settings.cpp \
         sharewidget.cpp \
-        slider.cpp \
         systemtraymanager.cpp \
         translationdownloader.cpp \
         utils.cpp \
@@ -56,7 +55,6 @@ HEADERS += \
         request.h \
         settings.h \
         sharewidget.h \
-        slider.h \
         systemtraymanager.h \
         translationdownloader.h \
         utils.h \
@@ -70,7 +68,6 @@ FORMS += \
         mainwindow.ui \
         settings.ui \
         sharewidget.ui \
-        slider.ui \
         textoptionform.ui
 
 # Default rules for deployment.
@@ -94,8 +91,7 @@ INSTALLS += target icon desktop
 RESOURCES += \
     icons.qrc \
     qbreeze.qrc \
-    resources.qrc \
-    slides.qrc
+    resources.qrc
 
 DISTFILES +=
 

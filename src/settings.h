@@ -35,7 +35,8 @@ public:
   // Settings key for offline mode; read by MainWindow.
   static constexpr const char *kKeyOfflineMode = "offlineMode";
 
-  void open(QWidget *window, Page page = Translation);
+  // Over `over` when given, which comes back afterwards.
+  void open(QWidget *window, Page page = Translation, tk::ui::Sheet *over = nullptr);
   [[nodiscard]] tk::ui::SettingsSheet *sheet() const;
 
   // Glate codes and names, for the voices.

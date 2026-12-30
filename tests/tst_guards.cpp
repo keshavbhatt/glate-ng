@@ -273,6 +273,7 @@ private:
                  "About Glate",
                  "More apps from Ktechpit",
                  "Account",
+                 "Welcome tour",
              }) {
             QAction* item = menuItem(QString::fromLatin1(name));
             QVERIFY2(item != nullptr, name);
@@ -500,7 +501,7 @@ private Q_SLOTS:
                 QSKIP("this build has no offline translation");
             }
             offline->click();
-            auto* question = qobject_cast<ProQuestion*>(openSheet());
+            const auto* question = qobject_cast<ProQuestion*>(openSheet());
             QVERIFY(question != nullptr);
             QVERIFY(!offline->isChecked());
             if (freeWay) {
@@ -519,6 +520,48 @@ private Q_SLOTS:
             closeSheets();
             QTRY_VERIFY(settings->sheet() == nullptr);
         }
+        m_window.reset();
+    }
+
+    // The tour's buttons go to the place itself and the tour comes back; its example never takes
+    // the place of a text.
+    void theTourLeadsThere()
+    {
+        m_window = std::make_unique<MainWindow>();
+        m_window->resize(1024, 640);
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        closeSheets();
+        const auto* view = m_window->findChild<MainView*>();
+        view->src1->clear();
+        const auto press = [this](const QString& words) {
+            const auto buttons = openSheet()->findChildren<QPushButton*>();
+            const auto found = std::ranges::find_if(
+                buttons, [&words](const QPushButton* button) { return button->text() == words; });
+            if (found == buttons.end()) {
+                return false;
+            }
+            (*found)->click();
+            return true;
+        };
+        menuItem(QStringLiteral("Welcome tour"))->trigger();
+        const QPointer<tk::ui::Sheet> tour = openSheet();
+        QVERIFY(tour != nullptr);
+        for (const char* words : {"Voices...", "Languages...", "Choose keys..."}) {
+            if (!press(QString::fromLatin1(words))) {
+                continue; // no offline translation in this build, or the keys work here
+            }
+            QVERIFY2(openSheet() != nullptr && openSheet() != tour, words);
+            openSheet()->finish(false);
+            QTRY_COMPARE(openSheet(), tour.data());
+        }
+        QVERIFY(press(QStringLiteral("Try an example")));
+        QTRY_VERIFY(openSheet() == nullptr);
+        QVERIFY(!view->src1->toPlainText().isEmpty());
+
+        menuItem(QStringLiteral("Welcome tour"))->trigger();
+        QVERIFY(!press(QStringLiteral("Try an example")));
+        closeSheets();
         m_window.reset();
     }
 

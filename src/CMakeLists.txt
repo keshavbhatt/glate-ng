@@ -46,12 +46,12 @@ qt_add_library(glate_app OBJECT
     settings.h
     sharewidget.cpp
     sharewidget.h
-    slider.cpp
-    slider.h
     systemtraymanager.cpp
     systemtraymanager.h
     theme.cpp
     theme.h
+    toursheet.cpp
+    toursheet.h
     translationreply.cpp
     translationreply.h
     ttsdownloader.cpp
@@ -61,7 +61,6 @@ qt_add_library(glate_app OBJECT
     voices.cpp
     voices.h
     GlateLicenseConfig.h
-    slider.ui
     planscomparisiondialog.h planscomparisiondialog.cpp
 )
 
@@ -73,7 +72,7 @@ set(GLATE_GLYPHS "${GLATE_GLYPHS}" PARENT_SCOPE)
 # The pictures, texts and lists the app reads, for the app and for a test that opens its window.
 function(glate_add_resources target)
     set(dir "${PROJECT_SOURCE_DIR}/src")
-    target_sources(${target} PRIVATE "${dir}/icons.qrc" "${dir}/resources.qrc" "${dir}/slides.qrc")
+    target_sources(${target} PRIVATE "${dir}/icons.qrc" "${dir}/resources.qrc")
     set_target_properties(${target} PROPERTIES AUTORCC ON)
     # The release notes, for What's new (modules/AppShell reads <releases>).
     qt_add_resources(${target} "metainfo" PREFIX "/meta" BASE "${dir}"
