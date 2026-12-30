@@ -49,7 +49,7 @@ PAGES = [
         "The shared sheets. Credits and licences open from About.",
         "The notes in What's new are an example, not the final text for 4.7.0."]),
 ]
-APPROVED: dict[str, str] = {}  # page: date, only with the owner's word
+APPROVED: dict[str, str] = {p[0]: "2026-12-30" for p in PAGES}  # only with the owner's word: "yes approved"
 
 
 def page(file: str, before: str, title: str, notes: list[str]) -> None:
