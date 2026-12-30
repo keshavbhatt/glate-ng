@@ -26,8 +26,8 @@
     return `<button type="button" class="k-btn gl-pill ${cls}${o.pillOpen ? " is-pressed" : ""}" title="${tip}. Click to change.">${I(icon)}<span>${word}</span>${I("chevron-down")}</button>`; };
   function bar(o) {
     const tight = W()[0] / scaleNow() < 800;
-    return `<div class="k-toolbar"><div class="side"><span class="k-mark" title="Glate">${APPICON(28)}${tight ? "" : '<span class="t-heading">Glate</span>'}</span></div>${pill(o)}
-      <div class="side end">${B(tight ? "" : "Line by line", { kind: "flat", icon: "line-by-line", tip: "Line by line", key: "Ctrl+L", state: o.text ? "" : "disabled" })}${B(tight ? "" : "History", { kind: "flat", icon: "history", tip: "History", key: "Ctrl+H" })}${B("", { kind: "flat", icon: "menu", tip: "Main menu", key: "F10", state: o.menuOpen ? "pressed" : "" })}</div></div>`;
+    return `<div class="k-toolbar gl-bar"><div class="side">${B(tight ? "" : "History", { kind: "flat", icon: "history", tip: "History", key: "Ctrl+H" })}${B(tight ? "" : "Line by line", { kind: "flat", icon: "line-by-line", tip: "Line by line", key: "Ctrl+L", state: o.text ? "" : "disabled" })}</div>${pill(o)}
+      <div class="side end">${B("", { kind: "flat", icon: "menu", tip: "Main menu", key: "F10", state: o.menuOpen ? "pressed" : "" })}</div></div>`;
   }
   const flat = (icon, tip, key, state) => B("", { kind: "flat", icon, tip, key, state });
   /* o: text, result, html (in place of the result), caption, from, to, offline, focus, reading (1 or 2), working, old, over, note, menuOpen, pop, sheet, toast */

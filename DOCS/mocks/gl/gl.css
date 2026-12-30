@@ -8,7 +8,8 @@
 .ds .gl-pill .k-ic:first-child { color: var(--success); } .ds .gl-pill.on .k-ic:first-child { color: var(--accent); } .ds .gl-pill.bad .k-ic:first-child { color: var(--danger); }
 
 /* the two panes, each with its own bar; Translate stands between them */
-.ds .gl-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(40px * var(--k)) minmax(0, 1fr); gap: var(--gap-items); padding: var(--gap-groups); padding-top: var(--gap-items); }
+.ds .gl-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--gap-related) minmax(0, 1fr); padding: 0 var(--gap-related) var(--gap-related); }
+.ds .k-toolbar.gl-bar { padding: calc(6px * var(--k)) var(--gap-related); min-height: 0; height: auto; }
 .ds .gl-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-card); overflow: hidden; }
 .ds .gl-text { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; padding: var(--pad-panel); font-size: calc(var(--base) * 1.2); line-height: 1.55; white-space: pre-line; }
 .ds .gl-text.ph { color: var(--muted); }
@@ -16,13 +17,16 @@
 .ds .gl-mid { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; flex: 1 1 0; display: flex; flex-direction: column; }
 .ds .gl-mid > .k-empty { flex: 1 0 auto; }
 .ds .gl-cap { flex: none; padding: 0 var(--pad-panel) var(--gap-items); }
-.ds .gl-foot { flex: none; display: flex; align-items: center; gap: var(--gap-small); padding: var(--gap-items); border-top: 1px solid var(--border); }
+.ds .gl-foot { flex: none; display: flex; align-items: center; gap: var(--gap-small); padding: var(--gap-related); border-top: 1px solid var(--border); }
+/* room for Swap, which stands on the seam */
+.ds .gl-pane:first-child .gl-foot { padding-right: calc(18px * var(--k)); }
+.ds .gl-pane:last-child .gl-foot { padding-left: calc(18px * var(--k)); }
 .ds .gl-foot .k-input { flex: 0 1 calc(210px * var(--k)); min-width: calc(110px * var(--k)); margin-right: var(--gap-small); }
 .ds .gl-foot .count { color: var(--muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 var(--gap-small); }
 .ds .gl-foot .count.bad { color: var(--danger); }
-.ds .gl-gutter { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
-.ds .gl-go { width: calc(40px * var(--k)); height: calc(40px * var(--k)); border-radius: 50% !important; padding: 0 !important; min-width: 0 !important; }
-.ds .gl-gutter .swap { position: absolute; bottom: var(--gap-items); }
+.ds .gl-gutter { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
+.ds .gl-go { height: calc(36px * var(--k)); box-shadow: 0 0 0 calc(3px * var(--k)) var(--bg); border-radius: 50% !important; padding: 0 !important; min-width: 0 !important; }
+.ds .gl-gutter .swap { position: absolute; bottom: var(--gap-related); }
 .ds .gl-top { flex: none; padding: var(--gap-items) var(--gap-groups) 0; }
 
 /* the first run, in the result pane */
@@ -68,10 +72,12 @@
 .dspage .gl-notes .ask { font-weight: 700; color: #8A3B00; }
 .dspage .gl-mark { display: inline-block; vertical-align: middle; margin-left: 12px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #FBE7CC; color: #8A4A05; }
 .dspage .gl-mark.ok { background: #E3F0E7; color: #19753A; }
-.ds .k-btn.icon.gl-go { width: calc(40px * var(--k)); min-width: calc(40px * var(--k)); flex: none; }
+.ds .k-btn.icon.gl-go { width: calc(36px * var(--k)); min-width: calc(36px * var(--k)); flex: none; }
 .ds .gl-caret { display: inline-block; width: 1px; height: 1.2em; background: var(--text); vertical-align: text-bottom; margin-right: 1px; }
 /* a sheet drawn on its own has no window to take its height from */
 .ds .gl-flow > .k-sheet[style*="min(100%"] { height: calc(420px * var(--k)) !important; }
 .ds .gl-flow > .k-sheet .k-empty { flex: 1 1 auto; }
 .ds .k-table td.r > span { display: inline-flex; justify-content: flex-end; }
 .ds .k-input.area.gl-tall .v { white-space: pre-line; }
+/* Swap stands on the seam as the arrow does, on a round base of the window's colour */
+.ds .gl-gutter .swap .k-btn { border-radius: 50% !important; background: var(--bg); }

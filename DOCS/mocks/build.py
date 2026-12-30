@@ -17,6 +17,8 @@ PAGES = [
         "Line by line and History have words beside their icons. Help, Settings, Account and About move into one main menu, as in Omnidict.",
         "New: while a text is translated the last one stays, paler, and the arrow shows a ring. Copy says it copied.",
         ASK + "a text over 5,000 characters is cut off silently today. Here a line says how much was left out, with a button that puts the rest in next.",
+        "<b>Changed 2026-12-31, at your word:</b> less empty space. The two texts stand side by side and the arrow sits on the seam between them, as in 4.6.1. The bars and margins are lower.",
+        ASK + "the icon and the name Glate leave the bar, since the title bar above says both. History and Line by line move to the left, where they were in 4.6.1.",
         PRO_LABEL]),
     ("offline", "main-offline.html", "Online and offline", "The mark at the top, the switch on 429, a missing language, finding the language", [
         "<b>Added 2026-12-30, at your word:</b> an Online mark in the same place as the Offline one, so the top always says where translations are made.",
@@ -60,7 +62,7 @@ PAGES = [
         "The shared sheets. Credits and licences open from About.",
         "The notes in What's new are an example, not the final text for 4.7.0."]),
 ]
-APPROVED: dict[str, str] = {p[0]: "2026-12-30" for p in PAGES} | {"tour": "2026-12-31"}  # only with the owner's word: "yes approved", "approved"
+APPROVED: dict[str, str] = {p[0]: "2026-12-30" for p in PAGES if p[0] != "main"} | {"tour": "2026-12-31"}  # only with the owner's word: "yes approved", "approved"
 
 
 def page(file: str, before: str, title: str, notes: list[str]) -> None:
