@@ -95,3 +95,6 @@
 .ds .k-input.area.gl-tall .v { white-space: pre-line; }
 /* in a small window the mark is its icon alone, as History is */
 .ds .gl-pair.tight ~ .end .gl-pill { min-width: 0; width: calc(40px * var(--k)); padding: 0; justify-content: center; }
+/* Ktechpit Pass: the other way, quiet, under a hairline */
+.ds .gl-pass { border-top: 1px solid var(--border); padding-top: var(--gap-items); }
+.ds .k-note .k-btn + .k-btn { margin-left: 0; }

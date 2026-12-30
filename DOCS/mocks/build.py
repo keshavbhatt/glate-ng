@@ -50,10 +50,12 @@ PAGES = [
         PRO_LABEL]),
     ("menus", "help-menu.html", "Menus", "Main menu and tray menu", [
         "One main menu in place of four buttons and the Help menu.",
-        "<b>Changed 2026-12-31, after the audit:</b> the days left are not in the menu. They are in Account."]),
+        "<b>Changed 2026-12-31:</b> where things stand is at the right of Account again: 12 days left, Free, Forever or Until a date. The studio standard asks for it; taking it out was a mistake."]),
     ("account", "plans.html", "Account and Pro", "Trial, Free, Pro, what Pro adds, the questions", [
         "The shared Account sheet and wording. What Pro adds has two columns, Free and Pro; the trial is in Account.",
-        "The trial stays 15 days, as now."]),
+        "The trial stays 15 days, as now.",
+        "<b>Changed 2026-12-31, at your word:</b> Account follows the studio standard. A plan that runs for a time, ends soon or has ended was missing. Ktechpit Pass is a quiet line in Account and in What Pro adds.",
+        "New: one line above the texts, shown once, when the trial or a plan ends."]),
     ("tour", "", "Welcome tour", "What Glate can do, on one sheet", [
         "Until 4.6.1 the tour is nine slides that turn by themselves, with pictures of the old window. Here it is one sheet with five things Glate does.",
         ASK + "one sheet instead of slides. Each line has a button that goes to the place itself, and there are no pictures that grow old.",
@@ -66,10 +68,14 @@ PAGES = [
         "<b>Changed 2026-12-31, after the audit:</b> Send by email reads Email it in Report a problem, so its buttons fit a small window with large text."]),
 ]
 LATER = ("main", "share", "menus", "about", "tour")
-APPROVED: dict[str, str] = {p[0]: "2026-12-31" if p[0] in LATER else "2026-12-30" for p in PAGES}  # only with the owner's word: "yes approved", "approved"
+APPROVED: dict[str, str] = {p[0]: "2026-12-31" if p[0] in LATER else "2026-12-30" for p in PAGES if p[0] not in ("account", "menus")}  # only with the owner's word: "yes approved", "approved"
 
 # the sections that wait on a page approved before; a page not named here waits whole
-CHANGED: dict[str, list[str]] = {}
+CHANGED: dict[str, list[str]] = {
+    "menus": ["Main menu"],
+    "account": ["Trial", "What Pro adds", "Free, Pro for good, and no internet", "A plan for a time: running, ending soon, ended",
+                "Said once: the trial ended", "Said once: a plan ends soon"],
+}
 
 
 def page(file: str, before: str, title: str, notes: list[str]) -> None:
