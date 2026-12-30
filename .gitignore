@@ -67,3 +67,6 @@ build
 
 # Python bytecode (tools/)
 __pycache__/
+
+# Local AppImage builds
+/dist/appimage/
