@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the Flathub manifest sources for Mozilla's translation engine.
+"""Print the Flathub manifest sources for Mozilla's translation engine and CLD2.
 
     python3 tools/flathub/engine_sources.py > engine-sources.yaml
 
@@ -8,7 +8,9 @@ fetches during a normal build comes in as source archives there (DOCS/DECISIONS.
 This reads GLATE_ENGINE_COMMIT and the submodule list from that file, looks up each
 submodule's pinned commit through the GitHub API, downloads the archives to hash them, and
 prints the `sources:` entries to paste after the glate-ng git source in
-flathub/com.ktechpit.glate. Standard library only.
+flathub/com.ktechpit.glate. CLD2 (ADR-014) comes in the same way, at the commit in
+cmake/FetchCld2.cmake. The manifest configures with -DGLATE_ENGINE_PREFETCHED=ON and
+-DGLATE_CLD2_PREFETCHED=ON. Standard library only.
 """
 
 from __future__ import annotations
@@ -22,8 +24,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CMAKE = ROOT / "cmake/FetchTranslationsEngine.cmake"
+CLD2_CMAKE = ROOT / "cmake/FetchCld2.cmake"
 ENGINE_REPO = "mozilla/translations"
 DEST = "third_party/translations"
+CLD2_REPO = "CLD2Owners/cld2"
+CLD2_DEST = "third_party/cld2"
 USER_AGENT = "glate-flathub-sources"
 
 
@@ -40,6 +45,13 @@ def pinned() -> tuple[str, list[str]]:
     if not commit or not block:
         raise SystemExit(f"cannot read the pin from {CMAKE}")
     return commit.group(1), block.group(1).split()
+
+
+def pinned_cld2() -> str:
+    commit = re.search(r'set\(GLATE_CLD2_COMMIT "([0-9a-f]{40})"', CLD2_CMAKE.read_text())
+    if not commit:
+        raise SystemExit(f"cannot read the pin from {CLD2_CMAKE}")
+    return commit.group(1)
 
 
 def submodule(repo: str, commit: str, path: str) -> tuple[str, str]:
@@ -70,6 +82,9 @@ def main() -> None:
             out.append(archive(sub_repo, sub_sha, f"{DEST}/{path}/third_party/cpuinfo"))
     sys.stdout.write(f"      # Mozilla's inference engine at {commit[:12]} with the submodules it uses.\n")
     sys.stdout.write("".join(out))
+    cld2 = pinned_cld2()
+    sys.stdout.write(f"      # CLD2 at {cld2[:12]}, for Auto Detect offline.\n")
+    sys.stdout.write(archive(CLD2_REPO, cld2, CLD2_DEST))
 
 
 if __name__ == "__main__":
