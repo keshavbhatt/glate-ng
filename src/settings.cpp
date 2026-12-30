@@ -3,9 +3,8 @@
 #include "licenseservice.h"
 #include "utils.h"
 
-#include <AppTheme.h>
+#include <tk/ui/style.h>
 #include <ShellStyle.h>
-#include <ThemeController.h>
 #include <WindowChrome.h>
 
 #include <QApplication>
@@ -43,9 +42,8 @@ bool isDark(const QWidget *widget) {
 }
 } // namespace
 
-Settings::Settings(QWidget *parent, glate::shortcut::GlobalShortcut *shortcut,
-                   ThemeController *theme)
-    : QWidget(parent), m_shortcut(shortcut), m_theme(theme) {
+Settings::Settings(QWidget *parent, glate::shortcut::GlobalShortcut *shortcut)
+    : QWidget(parent), m_shortcut(shortcut) {
   setWindowTitle(tr("Glate | Settings"));
   setMinimumWidth(460);
   resize(540, 660);
@@ -282,8 +280,9 @@ void Settings::buildAppearance(QVBoxLayout *page) {
   connect(m_modeGroup, &QButtonGroup::idClicked, this, [this](int id) {
     const QString value = kModes.value(id, QStringLiteral("system"));
     settings.setValue(kKeyMode, value);
-    if (m_theme != nullptr)
-      m_theme->setMode(AppTheme::modeFromString(value));
+    tk::ui::setTheme(value == "light" ? tk::ui::Theme::Light
+                     : value == "dark" ? tk::ui::Theme::Dark
+                                       : tk::ui::Theme::System);
   });
   addRow(card, tr("Theme"), QString(), modes);
 

@@ -31,13 +31,19 @@ jobs:
         run: |
           sudo snap install kde-qt6-core24-sdk
           sudo snap install kf6-core24
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build shellcheck
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build shellcheck libxkbcommon-dev
 
       - name: Cache the translation engine checkout
         uses: actions/cache@v4
         with:
           path: third_party/translations
           key: translations-engine-${{ hashFiles('cmake/FetchTranslationsEngine.cmake') }}
+
+      - name: Cache the CLD2 checkout
+        uses: actions/cache@v4
+        with:
+          path: third_party/cld2
+          key: cld2-${{ hashFiles('cmake/FetchCld2.cmake') }}
 
       - name: Cache the test models
         uses: actions/cache@v4

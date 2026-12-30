@@ -7,7 +7,6 @@
 #include <functional>
 
 class QDialog;
-class QMenu;
 class QWidget;
 
 // Glate's side of the app shell (modules/AppShell): what About shows, the
@@ -31,11 +30,11 @@ public:
     void showWhatsNew();
     void showBugReport(const QString& description = {});
     void showShortcuts();
+    void showMoreApps();
+    static void openLogFolder();
+    static void openDonate();
     // Opens What's new once after an update (never on a first install).
     void showWhatsNewIfUpdated();
-
-    // The Help button's menu; tour opens the welcome slides.
-    [[nodiscard]] QMenu* createHelpMenu(QWidget* parent, const std::function<void()>& tour);
 
     // The open dialogs, for GLATE_DEBUG_GRAB.
     [[nodiscard]] QDialog* aboutDialog() const { return m_about; }

@@ -6,7 +6,6 @@
 #include <QSettings>
 #include <QWidget>
 
-class ThemeController;
 class QAbstractButton;
 class QBoxLayout;
 class QButtonGroup;
@@ -25,8 +24,7 @@ class Settings : public QWidget {
 
 public:
   explicit Settings(QWidget *parent = nullptr,
-                    glate::shortcut::GlobalShortcut *shortcut = nullptr,
-                    ThemeController *theme = nullptr);
+                    glate::shortcut::GlobalShortcut *shortcut = nullptr);
   ~Settings() override = default;
 signals:
   // Offline translation (Pro): the switch changed, or "Manage languages" was clicked.
@@ -68,7 +66,6 @@ private:
 
   QSettings settings;
   glate::shortcut::GlobalShortcut *m_shortcut = nullptr;
-  ThemeController *m_theme = nullptr;
   bool m_restartPromptOpen = false;
 
   QList<QFrame *> m_cards;

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_AUTOMOC ON)
@@ -24,16 +24,12 @@ qt_add_executable(glate
     audioexportdialog.cpp
     audioexportdialog.h
     audioexportdialog.ui
-    controlbutton.cpp
-    controlbutton.h
     licenseservice.cpp
     licenseservice.h
     elidedlabel.cpp
     elidedlabel.h
-    error.cpp
     glateshell.cpp
     glateshell.h
-    error.h
     history.cpp
     history.h
     linebyline.cpp
@@ -41,6 +37,8 @@ qt_add_executable(glate
     offlinemodelsdialog.cpp
     offlinemodelsdialog.h
     main.cpp
+    mainview.cpp
+    mainview.h
     mainwindow.cpp
     mainwindow.h
     request.cpp
@@ -53,21 +51,19 @@ qt_add_executable(glate
     slider.h
     systemtraymanager.cpp
     systemtraymanager.h
+    theme.cpp
+    theme.h
     translationreply.cpp
     translationreply.h
     ttsdownloader.cpp
     ttsdownloader.h
     utils.cpp
     utils.h
-    waitingspinnerwidget.cpp
-    waitingspinnerwidget.h
     GlateLicenseConfig.h
     ${PLATFORM_SOURCES}
-    error.ui
     history.ui
     history_item.ui
     linebyline.ui
-    mainwindow.ui
     sharewidget.ui
     slider.ui
     textoptionform.ui
@@ -87,6 +83,11 @@ qt_add_translations(glate TS_FILES
     Locales/Glate_pt_BR.ts
     Locales/Glate_it_IT.ts
 )
+
+# Glyphs that ktechpit-style lacks, found under the same names as its own (ADR-015).
+file(GLOB GLATE_GLYPHS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/glyphs/*.svg")
+qt_add_resources(glate "glyphs" PREFIX "/tk/icons"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/icons/glyphs" FILES ${GLATE_GLYPHS})
 
 glate_set_legacy_warnings(glate)
 

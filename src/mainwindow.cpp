@@ -3,7 +3,6 @@
 #include <QFile>
 #include <QHBoxLayout>
 #include <QShortcut>
-#include <QSplitter>
 #include <QUrlQuery>
 
 #include "glateshell.h"
@@ -12,9 +11,10 @@
 #include "licenseservice.h"
 #include "offlinemodelsdialog.h"
 #include "translationreply.h"
-#include "ui_mainwindow.h"
+#include "mainview.h"
 #include "utils.h"
 
+#include "LanguageDetector.h"
 #include "Languages.h"
 #include "ModelManager.h"
 #include "ModelStore.h"
@@ -23,35 +23,32 @@
 
 #include "Diagnostics.h"
 #include "Logging.h"
-#include "StatusPill.h"
-#include "ShellIcons.h"
-#include "ShellStyle.h"
-#include "WelcomeCard.h"
 
 #include <QLabel>
-#include <QBuffer>
+#include <QActionGroup>
 #include <QMenu>
 #include <QPainter>
-#include <QMessageBox>
 #include <QMimeData>
 #include <QTabWidget>
 #include <QTimer>
 #include <QClipboard>
+#include <QComboBox>
+#include <QScrollBar>
+#include <QTextEdit>
+#include <QToolButton>
+#include <QVBoxLayout>
 
 #include <memory>
 
 #include <utility>
 
-#include <AppTheme.h>
-#include <ThemeController.h>
 #include <WindowChrome.h>
 
+#include <tk/ui/ui.h>
+
 namespace {
-constexpr auto kPlay1IdleTooltip = "Play source text";
-constexpr auto kPlay2IdleTooltip = "Play translation";
-constexpr auto kPreparingTooltip = "Preparing audio...";
-constexpr auto kBufferingTooltip = "Buffering audio...";
-constexpr auto kStopTooltip = "Stop playback";
+// Google takes no more at a time.
+constexpr int kLongestText = 5000;
 // First-run card: shown while both panes are empty, until this many translations.
 constexpr int kWelcomeTranslations = 3;
 // The source language chosen last, for offline mode with Auto Detect.
@@ -59,35 +56,20 @@ constexpr auto kLastSourceKey = "translation/lastSource";
 constexpr auto kTranslationCountKey = "shell/translationCount";
 }
 
-MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
-    : QMainWindow(parent), ui(new Ui::MainWindow), m_theme(theme) {
-  ui->setupUi(this);
-  // Lucide glyphs, tinted for the theme and redrawn when it changes.
-  {
-    namespace icons = glate::shell::icons;
-    const std::pair<QAbstractButton *, const char *> glyphs[] = {
-        {ui->history, "history"}, {ui->lineByline, "line-by-line"},
-        {ui->help, "help"},       {ui->settings, "settings"},
-        {ui->account, "account"}, {ui->about, "about"},
-        {ui->play1, "volume"},    {ui->paste, "paste"},
-        {ui->clear, "close"},     {ui->switch_lang, "swap"},
-        {ui->copy, "copy"},       {ui->share, "share"},
-        {ui->play2, "volume"}};
-    for (const auto &[button, glyph] : glyphs)
-      icons::bind(button, QString::fromLatin1(glyph));
-  }
+MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(this)) {
+  setCentralWidget(ui);
 
   m_trayManager = new SystemTrayManager(this);
 
-  connect(m_trayManager, &SystemTrayManager::showWindow, this, [=]() {
+  connect(m_trayManager, &SystemTrayManager::showWindow, this, [=, this]() {
     this->showNormal();
     m_trayManager->updateMenu(this->isVisible());
   });
-  connect(m_trayManager, &SystemTrayManager::hideWindow, this, [=]() {
+  connect(m_trayManager, &SystemTrayManager::hideWindow, this, [=, this]() {
     this->hide();
     m_trayManager->updateMenu(this->isVisible());
   });
-  connect(m_trayManager, &SystemTrayManager::quitRequested, this, [=]() {
+  connect(m_trayManager, &SystemTrayManager::quitRequested, this, [=, this]() {
     m_forceQuit = true;
     this->close();
   });
@@ -98,11 +80,8 @@ MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
                        QApplication::applicationVersion());
   this->setWindowIcon(QIcon(":/icons/app/icon-64.png"));
 
-  // Theming is now driven globally by AppChrome (AppTheme + ThemeController,
-  // applied in main.cpp) instead of the bundled qbreeze stylesheet. When the
-  // user has client-side decoration enabled, add the app's own title bar +
-  // themed window edge. Must be set before show() so the frameless flag is in
-  // place before the native window is created.
+  // The app's own title bar and window edge, when chosen. Before show(), so the
+  // frameless flag is in place before the native window is created.
   if (m_settings.value("appearance/csd", WindowChrome::defaultEnabled()).toBool()) {
     WindowChrome::Config cfg;
     cfg.title = QApplication::applicationName();
@@ -110,75 +89,12 @@ MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
     WindowChrome::install(this, cfg);
   }
 
-  // set layout
-  m_translate = new controlButton(ui->translationWidget);
-  m_translate->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
-  m_translate->setFixedSize(36, 36);
-  m_translate->setMouseTracking(true);
-  m_translate->setToolTip("Translate (Shift + Enter)");
-  // Opaque circular background so the splitter line behind it is fully masked.
-  m_translate->setStyleSheet(
-      "border:none;border-radius:18px;background-color:palette(window);");
-  m_translate->setIconSize(QSize(28, 28));
-  const auto shortcut =
-      new QShortcut(QKeySequence(tr("Shift+Return", "Translate")), m_translate,
-                    SLOT(click()));
-  shortcut->setContext(Qt::ApplicationShortcut);
+  const auto shortcut = new QShortcut(QKeySequence(tr("Shift+Return", "Translate")), this);
+  shortcut->setContext(Qt::WindowShortcut);
   shortcut->setAutoRepeat(false); // holding the keys translates once
-  QTimer::singleShot(100, this, SLOT(resizeFix()));
-  connect(m_translate, &QAbstractButton::clicked, this,
-          &MainWindow::translate_clicked);
-
-  // Make the source/translation panes user-resizable. src1/src2 move out of the
-  // translationWidget layout into a splitter; the translate + switch-language
-  // buttons ride the handle (see positionPaneButtons()).
-  m_splitter = new QSplitter(Qt::Horizontal, ui->translationWidget);
-  m_splitter->setObjectName("paneSplitter");
-  m_splitter->setHandleWidth(6);
-  m_splitter->setChildrenCollapsible(false);
-  m_splitter->addWidget(ui->src1);
-  m_splitter->addWidget(ui->src2);
-  m_splitter->setStretchFactor(0, 1);
-  m_splitter->setStretchFactor(1, 1);
-  if (auto *lay = qobject_cast<QHBoxLayout *>(ui->translationWidget->layout()))
-    lay->addWidget(m_splitter);
-  // The overlay buttons must stay above the splitter (created after them).
-  m_translate->raise();
-  ui->switch_lang->raise();
-  connect(m_splitter, &QSplitter::splitterMoved, this,
-          [this](int, int) { positionPaneButtons(); });
-
-  // The panes are QTextEdits, scroll areas whose minimumSizeHint is ~0, so on
-  // their own they let the window collapse and the layout can't derive a real
-  // floor. Give them a sensible minimum so the window's minimumSizeHint() (which
-  // also accounts for the toolbars) becomes meaningful, no magic number needed;
-  // resizeEvent enforces it (see below).
-  ui->src1->setMinimumSize(170, 120);
-  ui->src2->setMinimumSize(170, 120);
-  // Breathing room between the text and the (outer-edge) scrollbar so the two
-  // don't visually collide and are each easy to interact with. documentMargin
-  // is side-agnostic, which matters here since src1 is RTL (scrollbar on the
-  // left) and src2 is LTR (scrollbar on the right).
-  ui->src1->document()->setDocumentMargin(10);
-  ui->src2->document()->setDocumentMargin(10);
-
-  // Thin themed separators between the top/bottom toolbars and the panes.
-  auto makeToolbarSeparator = [this]() {
-    auto *line = new QFrame(centralWidget());
-    line->setObjectName(QStringLiteral("toolbarSeparator"));
-    line->setFrameShape(QFrame::NoFrame);
-    line->setFixedHeight(1);
-    line->setAttribute(Qt::WA_StyledBackground, true); // paint the QSS background
-    return line;
-  };
-  ui->verticalLayout->insertWidget(1, makeToolbarSeparator()); // under top toolbar
-  ui->verticalLayout->insertWidget(3, makeToolbarSeparator()); // over bottom toolbar
-
-  // Drive the window's minimum from the layout's real minimum (derived from the
-  // widget size hints, no magic number) and push it to the window manager once
-  // the layout is realised, so an interactive resize can't squash the toolbars.
-  ui->verticalLayout->setSizeConstraint(QLayout::SetMinimumSize);
-  QTimer::singleShot(0, this, [this]() { setMinimumSize(resizeFloor()); });
+  connect(shortcut, &QShortcut::activated, ui->translate, &QAbstractButton::click);
+  connect(ui->translate, &QAbstractButton::clicked, this, &MainWindow::translate_clicked);
+  setMinimumSize(720, 460);
 
   ui->src1->installEventFilter(this);
 
@@ -192,16 +108,11 @@ MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
   ui->lang1->addItem("Auto Detect");
   ui->lang1->addItems(m_langName);
   ui->lang2->addItems(m_langName);
-  // Cap the (very long) language popups so they scroll instead of spanning the
-  // whole screen height (needs `combobox-popup: 0` in the Fusion 2 QSS).
-  ui->lang1->setMaxVisibleItems(14);
-  ui->lang2->setMaxVisibleItems(14);
-  using glate::shell::icons::Tone;
   for (int i = 0; i < ui->lang1->count(); i++)
-    glate::shell::icons::bindItem(ui->lang1, i, i == 0 ? "auto" : "translate",
-                                  Tone::Muted);
+    ui->lang1->setItemIcon(i, tk::ui::icons::themed(i == 0 ? QStringLiteral("wand")
+                                                           : QStringLiteral("languages")));
   for (int i = 0; i < ui->lang2->count(); i++)
-    glate::shell::icons::bindItem(ui->lang2, i, "translate", Tone::Muted);
+    ui->lang2->setItemIcon(i, tk::ui::icons::themed(QStringLiteral("languages")));
 
   // load settings
   ui->lang1->setCurrentIndex(m_settings.value("lang1", 0).toInt());
@@ -213,21 +124,6 @@ MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
 
   ui->lang1->blockSignals(false);
   ui->lang2->blockSignals(false);
-
-  ui->lang1->setMinimumWidth(150);
-  ui->lang2->setMinimumWidth(150);
-
-  // loader is the child of wall_view
-  m_loader = new WaitingSpinnerWidget(m_translate, true, true);
-  m_loader->setRoundness(70.0);
-  m_loader->setMinimumTrailOpacity(15.0);
-  m_loader->setTrailFadePercentage(70.0);
-  m_loader->setNumberOfLines(30);
-  m_loader->setLineLength(14);
-  m_loader->setLineWidth(2);
-  m_loader->setInnerRadius(2);
-  m_loader->setRevolutionsPerSecond(3);
-  m_loader->setColor(QColor(67, 124, 198));
 
   if (m_settings.value("geometry").isValid()) {
     restoreGeometry(m_settings.value("geometry").toByteArray());
@@ -250,67 +146,60 @@ MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
   m_player->setAudioOutput(audioOutput);
 
   connect(m_ttsDownloader, &TtsDownloader::progress, this,
-          [=](const QString &status) {
+          [=, this](const QString &status) {
             const QString activeButton = activePlayButtonName();
             if (!activeButton.isEmpty()) {
-              setPlayButtonState(activeButton,
-                                 QStringLiteral("loader"), status);
+              setPlayButtonState(activeButton, Reading::Preparing, status);
             }
           });
   connect(m_ttsDownloader, &TtsDownloader::finished, this,
-          [=](const QStringList &audioFiles) {
+          [=, this](const QStringList &audioFiles) {
             if (!m_ttsSessionActive) {
               return;
             }
             m_ttsLocalFiles = audioFiles;
             m_ttsCurrentIndex = 0;
             if (m_ttsLocalFiles.isEmpty()) {
-              showError(tr("Could not play the audio"),
-                        tr("The speech service returned no audio."), QString());
+              showSpeechError(QString());
               stopTtsSession(false);
               return;
             }
             playCurrentTtsChunk();
           });
   connect(m_ttsDownloader, &TtsDownloader::failed, this,
-          [=](const QString &error) {
+          [=, this](const QString &error) {
             stopTtsSession(false);
             qCWarning(glate::shell::lcSpeech).noquote()
                 << "speech download failed:" << glate::shell::redactUrlQueries(error);
-            showError(tr("Could not play the audio"), QString(),
-                      glate::shell::redactUrlQueries(error));
+            showSpeechError(glate::shell::redactUrlQueries(error));
           });
   connect(m_player, &QMediaPlayer::playbackStateChanged, this,
-          [=](QMediaPlayer::PlaybackState state) {
+          [=, this](QMediaPlayer::PlaybackState state) {
             const QString activeButton = activePlayButtonName();
             if (!activeButton.isEmpty() &&
                 state == QMediaPlayer::StoppedState) {
-              setPlayButtonState(activeButton, QStringLiteral("volume"),
-                                 activeButton == "play1"
-                                     ? kPlay1IdleTooltip
-                                     : kPlay2IdleTooltip);
+              setPlayButtonState(activeButton, Reading::Idle);
               m_playSelected = false;
               m_selectedText.clear();
             }
             if (!activeButton.isEmpty() &&
                 state == QMediaPlayer::PlayingState) {
-              setPlayButtonState(activeButton, QStringLiteral("stop"),
-                                 kStopTooltip);
+              setPlayButtonState(activeButton, Reading::Playing);
             }
           });
 
   connect(m_player, &QMediaPlayer::errorOccurred, this,
-          [=](QMediaPlayer::Error error, const QString &errorString) {
+          [=, this](QMediaPlayer::Error error, const QString &errorString) {
             Q_UNUSED(error);
             stopTtsSession(false);
             const QString message =
                 errorString.isEmpty() ? m_player->errorString() : errorString;
             qCWarning(glate::shell::lcSpeech).noquote() << "playback failed:" << message;
-            showError(tr("Could not play the audio"), QString(), message);
+            showSpeechError(message);
           });
 
   connect(m_player, &QMediaPlayer::mediaStatusChanged, this,
-          [=](QMediaPlayer::MediaStatus mediastate) {
+          [=, this](QMediaPlayer::MediaStatus mediastate) {
             if (mediastate == QMediaPlayer::EndOfMedia) {
               if (m_ttsSessionActive) {
                 ++m_ttsCurrentIndex;
@@ -327,33 +216,15 @@ MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
             if (!activeButton.isEmpty() &&
                 (mediastate == QMediaPlayer::LoadingMedia ||
                  mediastate == QMediaPlayer::BufferingMedia)) {
-              setPlayButtonState(activeButton,
-                                 QStringLiteral("loader"),
-                                 kBufferingTooltip);
+              setPlayButtonState(activeButton, Reading::Preparing);
             }
             if (!activeButton.isEmpty() &&
                 (mediastate == QMediaPlayer::BufferedMedia)) {
-              setPlayButtonState(activeButton, QStringLiteral("stop"),
-                                 kStopTooltip);
+              setPlayButtonState(activeButton, Reading::Playing);
             }
           });
 
   resetPlayIcons();
-
-  // Disable TTS buttons initially, re-enabled by on_src*_textChanged
-  // as soon as the user types or text is loaded.
-  ui->play1->setEnabled(!ui->src1->toPlainText().isEmpty());
-  ui->play2->setEnabled(!ui->src2->toPlainText().isEmpty());
-
-  // load src1
-  ui->counter->setText("5000/5000");
-  const int minWid =
-      ui->counter->fontMetrics().boundingRect(ui->counter->text()).width();
-  ui->counter->setText(QString::number(ui->src1->toPlainText().length()) +
-                       "/5000");
-
-  ui->counter->setMinimumWidth(minWid);
-  ui->counter_2->setMinimumWidth(minWid);
 
   m_clipboard = QApplication::clipboard();
 
@@ -368,7 +239,7 @@ MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
   // MainWindow connects its upgradeRequested() to the Account dialog here.
   connect(LicenseService::instance(), &LicenseService::upgradeRequested,
           this, [this]() {
-              on_account_clicked();
+              openAccount();
               m_accountDialog->highlightPurchaseButton();
           });
 
@@ -424,6 +295,9 @@ MainWindow::MainWindow(ThemeController *theme, QWidget *parent)
   m_accountDialog->setSerial(m_licenseManager->serial());
   m_licenseManager->checkPurchase(m_licenseManager->serial());
 
+  QMetaObject::connectSlotsByName(this);
+  on_src1_textChanged();
+  on_src2_textChanged();
   initShell();
   // What's new reads "firstRun" to tell an update from a new install.
   m_shell->showWhatsNewIfUpdated();
@@ -440,9 +314,9 @@ void MainWindow::init_history() {
   m_historyWidget->setWindowFlag(Qt::Dialog);
   m_historyWidget->setWindowModality(Qt::NonModal);
   connect(m_historyWidget, &History::setTranslationId, this,
-          [=](QString transId) { this->m_translationId = transId; });
+          [=, this](QString transId) { this->m_translationId = transId; });
   connect(m_historyWidget, &History::historyItemMeta, this,
-          [=](QStringList historyItemMeta) {
+          [=, this](QStringList historyItemMeta) {
             if (historyItemMeta.count() >= 4) {
               m_currentTranslationData.clear();
               m_settings.setValue(
@@ -466,17 +340,6 @@ void MainWindow::init_history() {
           });
 }
 
-void MainWindow::changeEvent(QEvent *e) {
-  QMainWindow::changeEvent(e);
-  // A theme switch: the drawn arrow and the caption icon follow it.
-  if (e->type() == QEvent::PaletteChange && m_offlinePill != nullptr) {
-    refreshOfflineIndicator();
-    updateOfflineCaption();
-  }
-  //  if (e->type() == QEvent::WindowStateChange) {
-  //    m_trayManager->updateMenu(this->isVisible());
-  //  }
-}
 
 void MainWindow::init_settings() {
   m_globalShortcut = new glate::shortcut::GlobalShortcut(
@@ -484,7 +347,7 @@ void MainWindow::init_settings() {
       tr("Quick Translate: translate the selected text"), this);
   connect(m_globalShortcut, &glate::shortcut::GlobalShortcut::activated, this,
           &MainWindow::quickTranslate);
-  m_settingsWidget = new Settings(this, m_globalShortcut, m_theme);
+  m_settingsWidget = new Settings(this, m_globalShortcut);
   m_settingsWidget->setWindowTitle(QApplication::applicationName() +
                                    " | Settings");
   m_settingsWidget->setWindowFlag(Qt::Dialog);
@@ -549,7 +412,7 @@ void MainWindow::translateSelection() {
   }
   ui->src1->setPlainText(text);
   ui->lang1->setCurrentIndex(0);
-  m_translate->click();
+  ui->translate->click();
 }
 
 void MainWindow::textSelectionChanged(QTextEdit *editor) {
@@ -564,7 +427,7 @@ void MainWindow::textSelectionChanged(QTextEdit *editor) {
     textOptionForm.readPushButton->disconnect();
     textOptionForm.copyPushButton->disconnect();
 
-    connect(textOptionForm.readPushButton, &QPushButton::clicked, this, [=]() {
+    connect(textOptionForm.readPushButton, &QPushButton::clicked, this, [=, this]() {
       if (this->findChild<QTextEdit *>(m_textOptionWidget->objectName()
                                            .split("selection_")
                                            .last()
@@ -583,7 +446,7 @@ void MainWindow::textSelectionChanged(QTextEdit *editor) {
       }
     });
 
-    connect(textOptionForm.copyPushButton, &QPushButton::clicked, this, [=]() {
+    connect(textOptionForm.copyPushButton, &QPushButton::clicked, this, [=, this]() {
       m_clipboard->setText(selection);
       m_textOptionWidget->hide();
     });
@@ -594,8 +457,6 @@ void MainWindow::textSelectionChanged(QTextEdit *editor) {
 }
 
 bool MainWindow::eventFilter(QObject *o, QEvent *e) {
-  if (o == ui->src2->viewport() && e->type() == QEvent::Resize)
-    positionPaneOverlays();
   // In the text boxes Shift+Return would insert a line break: translate
   // instead. One key press brings ShortcutOverride, KeyPress and KeyRelease
   // here, so claim all three but translate only on the first press, not on
@@ -611,7 +472,7 @@ bool MainWindow::eventFilter(QObject *o, QEvent *e) {
         // Accepted: the window shortcut stays quiet, the KeyPress comes here.
         e->accept();
       } else if (e->type() == QEvent::KeyPress && !keyEvent->isAutoRepeat()) {
-        m_translate->click();
+        ui->translate->click();
       }
       return true;
     }
@@ -619,23 +480,7 @@ bool MainWindow::eventFilter(QObject *o, QEvent *e) {
   return QMainWindow::eventFilter(o, e);
 }
 
-void MainWindow::resizeFix() {
-  this->resize(this->width() + 1, this->height());
-  ui->left_buttons_widget->setMinimumWidth(ui->right_button_widget->width());
-  ui->left_buttons_widget->resize(ui->right_button_widget->width(),
-                                  ui->left_buttons_widget->height());
-}
 
-QSize MainWindow::resizeFloor() const {
-  QSize floor = minimumSizeHint();
-  if (ui->horizontalLayout_3) {
-    floor = floor.expandedTo(ui->horizontalLayout_3->sizeHint());
-  }
-  if (ui->horizontalLayout_4) {
-    floor = floor.expandedTo(ui->horizontalLayout_4->sizeHint());
-  }
-  return floor;
-}
 
 void MainWindow::closeEvent(QCloseEvent *event) {
 
@@ -660,41 +505,7 @@ void MainWindow::closeEvent(QCloseEvent *event) {
   QMainWindow::closeEvent(event);
 }
 
-void MainWindow::positionPaneButtons() {
-  // Centre the translate + switch-language buttons on the splitter handle (so
-  // they track the divider as the user drags the panes), falling back to the
-  // translationWidget centre before the splitter is laid out.
-  int cx = ui->translationWidget->width() / 2;
-  if (m_splitter) {
-    if (QWidget *handle = m_splitter->handle(1))
-      cx = handle->mapTo(ui->translationWidget,
-                         QPoint(handle->width() / 2, 0))
-               .x();
-  }
-  const int y = ui->translationWidget->geometry().center().y() -
-                (m_translate->height() + m_translate->height() / 2);
-  m_translate->move(cx - m_translate->width() / 2, y);
-  ui->switch_lang->move(cx - ui->switch_lang->width() / 2,
-                        ui->switch_lang->y());
-}
 
-void MainWindow::resizeEvent(QResizeEvent *event) {
-  // A frameless (client-side-decorated) window isn't reliably held to its
-  // minimum by the compositor during an interactive resize, so the layout could
-  // be squashed below what its widgets need. Snap back up to the layout-derived
-  // minimum, this is the single source of truth (widget size hints), not a
-  // hard-coded number.
-  const QSize floor = resizeFloor();
-  if (event->size().width() < floor.width() ||
-      event->size().height() < floor.height()) {
-    resize(event->size().expandedTo(floor));
-    return; // a fresh resizeEvent fires with the clamped size
-  }
-  positionPaneButtons();
-  ui->left_buttons_widget->resize(ui->right_button_widget->width(),
-                                  ui->left_buttons_widget->height());
-  QMainWindow::resizeEvent(event);
-}
 
 void MainWindow::readLangCode() {
   QFile lang(":/resources/lang.glate");
@@ -725,39 +536,45 @@ void MainWindow::readLangCode() {
 
 MainWindow::~MainWindow() {
   stopTtsSession(true);
-  delete ui;
 }
 
 void MainWindow::translate_clicked() {
   // clear processor vars
   m_currentTranslationData.clear();
   m_fallbackDetail.clear(); // a fallback still running belongs to the last text
-  ui->src2->clear();
+  m_offlineRequest = 0;
+  if (ui->src1->toPlainText().trimmed().isEmpty())
+    return;
+  ui->clearState();
+  // The last translation stays, paler, until the new one is here.
+  ui->setResultOld(true);
 
   if (m_request != nullptr) {
     m_request->blockSignals(true);
     m_request->deleteLater();
     m_request->blockSignals(false);
     m_request = nullptr;
-    m_loader->stop();
+    setWorking(false);
   }
 
   if (m_request == nullptr) {
     m_request = new Request(this);
     connect(m_request, &Request::requestStarted, this,
-            [=]() { m_loader->start(); });
-    connect(m_request, &Request::requestFinished, this, [=](QString reply) {
+            [=, this]() { setWorking(true); });
+    connect(m_request, &Request::requestFinished, this, [=, this](QString reply) {
       // save cache for line by line use
       saveByTransId(m_translationId, reply);
       m_nextResultOffline = false;
+      m_noInternet = false;
+      refreshMark();
       // load to view
       processTranslation(reply);
-      m_loader->stop();
+      setWorking(false);
       m_settings.setValue("lastTranslation", m_translationId);
     });
     connect(m_request, &Request::downloadError, this,
-            [=](QString errorString, int httpStatus) {
-      m_loader->stop();
+            [=, this](QString errorString, int httpStatus) {
+      setWorking(false);
       const QString detail = glate::shell::redactUrlQueries(errorString);
       qCWarning(glate::shell::lcNetwork).noquote() << "translation failed:" << detail;
       if (httpStatus == 429 && fallBackOffline(detail))
@@ -766,15 +583,22 @@ void MainWindow::translate_clicked() {
         showRateLimitError(detail);
         return;
       }
-      showError(tr("Could not translate"),
-                tr("The translation service did not answer. Check your "
-                   "connection and try again."),
-                detail);
+      m_noInternet = httpStatus == 0;
+      refreshMark();
+      if (m_noInternet) {
+        showFailure(tr("No internet connection"),
+                    tr("Glate could not reach the translation service. Your text is still here."),
+                    detail, true);
+        return;
+      }
+      showFailure(tr("Could not translate"),
+                  tr("The translation service did not answer. Try again in a moment."), detail,
+                  false);
     });
 
     const QString src1 = ui->src1->toPlainText();
 
-    if (offlineModeEnabled()) {
+    if (offlineModeEnabled() && !std::exchange(m_onlineOnce, false)) {
       m_request->deleteLater();
       m_request = nullptr;
       translateOffline(src1);
@@ -812,12 +636,13 @@ void MainWindow::processTranslation(const QString &reply) {
   m_currentTranslationData = translationreply::sentences(reply);
   if (m_currentTranslationData.isEmpty()) {
     qCWarning(glate::shell::lcNetwork) << "translation reply without sentences";
-    showError(tr("Could not translate"),
-              tr("The translation service returned nothing. Try again in a "
-                 "moment."),
-              QString());
+    showFailure(tr("Could not translate"),
+                tr("The translation service returned nothing. Try again in a moment."), QString(),
+                false);
     return;
   }
+  ui->clearState();
+  ui->setResultOld(false);
   ui->src2->setPlainText(translationreply::text(m_currentTranslationData));
   // scroll to top
   ui->src2->verticalScrollBar()->triggerAction(QScrollBar::SliderToMinimum);
@@ -839,13 +664,12 @@ void MainWindow::processTranslation(const QString &reply) {
   m_historyWidget->insertItem(meta, false, m_translationId);
   m_settings.setValue(kTranslationCountKey,
                       m_settings.value(kTranslationCountKey, 0).toInt() + 1);
-  updateWelcomeCard();
 }
 
 QString MainWindow::getSourceLang() const {
   const int indexLang1 = ui->lang1->currentIndex();
   if (indexLang1 == 0) {
-    return "auto";
+    return m_detected.isEmpty() || !offlineModeEnabled() ? QStringLiteral("auto") : m_detected;
   } else {
     return m_langCode.at(indexLang1 - 1).trimmed();
   }
@@ -856,32 +680,87 @@ QString MainWindow::getTransLang() const {
   return m_langCode.at(indexLang2).trimmed();
 }
 
-void MainWindow::showError(const QString &message) {
-  showError(tr("Something went wrong"), QString(), message);
+
+// A failed translation says so where the translation would be, with the ways on.
+void MainWindow::showFailure(const QString &heading, const QString &explanation,
+                             const QString &detail, bool offerOffline) {
+  const QString shown = glate::shell::urlsToHosts(detail);
+  qCWarning(glate::shell::lcApp).noquote() << "error shown:" << heading << shown;
+  ui->setResultOld(false);
+  ui->src2->clear();
+  auto *state = new tk::ui::EmptyState(QStringLiteral("circle-alert"), heading, explanation,
+                                       tk::ui::EmptyKind::Failed);
+  const auto add = [state](const QString &words, const QString &icon) {
+    QPushButton *made =
+        tk::ui::button(words, tk::ui::Kind::Default, tk::ui::Size::Default, icon, state);
+    state->addAction(made);
+    return made;
+  };
+  connect(add(tr("Try again"), QStringLiteral("refresh-cw")), &QPushButton::clicked, this,
+          &MainWindow::translate_clicked);
+  if (offerOffline && glate::offline::TranslationEngine::isAvailable()) {
+    connect(add(tr("Translate offline"), QStringLiteral("laptop")), &QPushButton::clicked, this,
+            [this] { translateOffline(ui->src1->toPlainText()); });
+  } else if (!offerOffline) {
+    connect(add(tr("Report a problem"), QStringLiteral("bug")), &QPushButton::clicked, this,
+            [this, heading, shown] {
+              m_shell->showBugReport(heading + QStringLiteral("\n\n") +
+                                     glate::shell::redactUrlQueries(shown));
+            });
+  }
+  if (!shown.isEmpty() && !offerOffline) {
+    QPushButton *details = tk::ui::button(tr("Details"), tk::ui::Kind::Flat);
+    state->addAction(details);
+    connect(details, &QPushButton::clicked, this, [this, shown] { showDetails(shown); });
+  }
+  ui->showState(state);
 }
 
-void MainWindow::showError(const QString &heading, const QString &explanation,
-                           const QString &detail) {
-  const QString shown = glate::shell::urlsToHosts(detail);
-  qCWarning(glate::shell::lcApp).noquote()
-      << "error shown:" << heading << shown;
-  m_error = new Error(this);
-  m_error->setAttribute(Qt::WA_DeleteOnClose, true);
-  m_error->setWindowTitle(QApplication::applicationName() + " | Error");
-  m_error->setWindowFlag(Qt::Dialog);
-  m_error->setWindowModality(Qt::NonModal);
-  m_error->setError(heading, explanation, shown);
-  connect(m_error, &Error::reportRequested, this, [this, heading](const QString &d) {
-    m_shell->showBugReport(heading + QStringLiteral("\n\n") +
-                           glate::shell::redactUrlQueries(d));
+// The technical message, ready to copy.
+void MainWindow::showDetails(const QString &detail) {
+  auto *sheet = new tk::ui::Sheet(tr("Details"), nullptr, tk::ui::SheetWidth::Small);
+  QLabel *text = tk::ui::label(detail, tk::ui::Role::Mono);
+  text->setWordWrap(true);
+  text->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+  sheet->body()->addWidget(text);
+  sheet->setCloseFoot();
+  QPushButton *copy = tk::ui::button(tr("Copy"), tk::ui::Kind::Flat, tk::ui::Size::Default,
+                                     QStringLiteral("copy"));
+  connect(copy, &QPushButton::clicked, sheet, [this, detail] {
+    m_clipboard->setText(detail);
+    tk::ui::showToast(this, tr("Details copied"));
   });
-  m_error->show();
+  sheet->addFootLead(copy);
+  sheet->open(this);
+}
+
+// The translation stays, so this is a line over it.
+void MainWindow::showSpeechError(const QString &detail) {
+  if (!detail.isEmpty())
+    qCWarning(glate::shell::lcSpeech).noquote() << "error shown:" << detail;
+  ui->showNote(tk::ui::State::Error,
+               tr("Could not read this aloud: the speech service did not answer."),
+               tr("Try again"), [this, again = m_lastReading] {
+                 if (again)
+                   again();
+               });
+}
+
+// The arrow turns into a ring, and cannot be pressed again, while a translation is on its way.
+void MainWindow::setWorking(bool working) {
+  m_working = working;
+  ui->translate->setWorking(working);
+  if (!working)
+    ui->setResultOld(false);
+  updateTranslateToolTip();
 }
 
 void MainWindow::on_clear_clicked() {
   stopTtsSession(true);
   m_pendingOfflineText = QString();
 
+  ui->clearState();
+  ui->clearNote();
   ui->src1->clear();
   ui->src2->clear();
 
@@ -890,7 +769,7 @@ void MainWindow::on_clear_clicked() {
     m_request->deleteLater();
     m_request->blockSignals(false);
     m_request = nullptr;
-    m_loader->stop();
+    setWorking(false);
   }
   m_currentTranslationData.clear();
   m_translationId.clear();
@@ -923,11 +802,33 @@ void MainWindow::on_switch_lang_clicked() const {
 }
 
 void MainWindow::on_lang1_currentIndexChanged(int index) {
-  ui->switch_lang->setEnabled(index != 0);
   m_settings.setValue("lang1", index);
   if (index != 0)
     m_settings.setValue(kLastSourceKey, getSourceLang());
+  setDetected(QString());
+  updateSwap();
   updateTranslateToolTip();
+}
+
+void MainWindow::updateSwap() {
+  const bool known = ui->lang1->currentIndex() != 0;
+  ui->switch_lang->setEnabled(known);
+  ui->switch_lang->setToolTip(
+      known ? tk::ui::tipWithKey(tr("Swap the languages"), ui->switch_lang->shortcut())
+            : tr("Choose the language of the text to swap the two"));
+}
+
+// Auto Detect offline found `code`: the language box names it. Empty: plain Auto Detect again.
+void MainWindow::setDetected(const QString &code) {
+  if (code == m_detected)
+    return;
+  m_detected = code;
+  ui->lang1->setItemText(0, code.isEmpty() ? tr("Auto Detect")
+                                           : tr("%1 (detected)").arg(languageName(code)));
+}
+
+QString MainWindow::languageName(const QString &code) const {
+  return m_langName.value(m_langCode.indexOf(code));
 }
 
 void MainWindow::on_lang2_currentIndexChanged(int index) {
@@ -938,15 +839,11 @@ void MainWindow::on_lang2_currentIndexChanged(int index) {
 // Names the pair and the shortcut; called whenever a language or the mode
 // changes, so the shortcut never drops out of the tooltip.
 void MainWindow::updateTranslateToolTip() {
-  const QString from = ui->lang1->currentText();
-  const QString to = ui->lang2->currentText();
-  // Same rule as the offline pill in refreshOfflineIndicator().
-  const bool offline =
-      offlineModeEnabled() && (!m_licenseKnown || m_hasPremiumAccess);
-  m_translate->setToolTip(
-      offline
-          ? tr("Translate offline from %1 to %2 (Shift + Enter)").arg(from, to)
-          : tr("Translate from %1 to %2 (Shift + Enter)").arg(from, to));
+  const QString name = m_working                                      ? tr("Translating")
+                       : ui->mark->mode() == ModeMark::Mode::Offline ? tr("Translate offline")
+                                                                      : tr("Translate");
+  ui->translate->setToolTip(
+      tk::ui::tipWithKey(name, QKeySequence(Qt::SHIFT | Qt::Key_Return)));
 }
 
 QString MainWindow::activePlayButtonName() const {
@@ -954,22 +851,26 @@ QString MainWindow::activePlayButtonName() const {
   return parts.isEmpty() ? QString() : parts.last();
 }
 
-void MainWindow::setPlayButtonState(const QString &buttonName, const QString &glyph,
-                                    const QString &toolTip) const {
-  if (buttonName == "play1") {
-    glate::shell::icons::bind(ui->play1, glyph);
-    ui->play1->setToolTip(toolTip);
-  } else if (buttonName == "play2") {
-    glate::shell::icons::bind(ui->play2, glyph);
-    ui->play2->setToolTip(toolTip);
-  }
+void MainWindow::setPlayButtonState(const QString &buttonName, Reading state,
+                                    const QString &status) const {
+  const bool source = buttonName == "play1";
+  if (!source && buttonName != "play2")
+    return;
+  QToolButton *button = source ? ui->play1 : ui->play2;
+  QString tip = source ? tr("Read the text aloud") : tr("Read the translation aloud");
+  if (state != Reading::Idle)
+    tip = tr("Stop reading");
+  if (state == Reading::Preparing && !status.isEmpty())
+    tip = tr("%1 Click to stop.").arg(status);
+  tk::ui::setButtonIcon(button, state == Reading::Idle ? QStringLiteral("volume-2")
+                                                       : QStringLiteral("square"));
+  button->setToolTip(tip);
+  button->setAccessibleName(tip);
 }
 
 void MainWindow::resetPlayIcons() {
-  setPlayButtonState("play1", QStringLiteral("volume"),
-                     kPlay1IdleTooltip);
-  setPlayButtonState("play2", QStringLiteral("volume"),
-                     kPlay2IdleTooltip);
+  setPlayButtonState("play1", Reading::Idle);
+  setPlayButtonState("play2", Reading::Idle);
 }
 
 void MainWindow::stopTtsSession(bool stopPlayer) {
@@ -997,7 +898,7 @@ void MainWindow::playCurrentTtsChunk() {
 
   const QString filePath = m_ttsLocalFiles.at(m_ttsCurrentIndex);
   if (filePath.isEmpty() || !QFile::exists(filePath)) {
-    showError("Unable to play downloaded TTS audio chunk.");
+    showSpeechError(QString());
     stopTtsSession(false);
     return;
   }
@@ -1016,19 +917,8 @@ void MainWindow::startTtsSession(const QString &playerName, const QString &text,
   m_ttsSessionActive = true;
   m_player->setObjectName("player_" + playerName);
 
-  if (playerName == "play1") {
-    setPlayButtonState("play1", QStringLiteral("loader"),
-                       kPreparingTooltip);
-    setPlayButtonState("play2", QStringLiteral("volume"),
-                       kPlay2IdleTooltip);
-  } else if (playerName == "play2") {
-    setPlayButtonState("play2", QStringLiteral("loader"),
-                       kPreparingTooltip);
-    setPlayButtonState("play1", QStringLiteral("volume"),
-                       kPlay1IdleTooltip);
-  } else {
-    resetPlayIcons();
-  }
+  resetPlayIcons();
+  setPlayButtonState(playerName, Reading::Preparing);
 
   m_ttsDownloader->start(text, ttsLang, voiceGender);
 }
@@ -1057,8 +947,8 @@ void MainWindow::toggleOrStartTts(const QString &buttonName,
   const bool isPlaying =
       m_player->playbackState() == QMediaPlayer::PlayingState;
 
-  // Toggle off, never consumes a play credit.
-  if (isPlaying && activeButton == buttonName) {
+  // Toggle off, also while the audio is on its way; never consumes a play credit.
+  if ((isPlaying || m_ttsSessionActive) && activeButton == buttonName) {
     stopTtsSession(true);
     return;
   }
@@ -1077,12 +967,15 @@ void MainWindow::toggleOrStartTts(const QString &buttonName,
   resolveTtsVoiceConfig(baseLang, ttsLang, ttsCheckLang, voiceGender);
 
   if (!m_supportedTts.contains(ttsCheckLang, Qt::CaseInsensitive)) {
-    showError("Selected language '" + displayLang +
-              "' is not supported by TTS Engine.\nPlease choose different "
-              "Language.");
+    ui->showNote(tk::ui::State::Warning,
+                 tr("Glate cannot read %1 aloud: the speech service has no voice for it.")
+                     .arg(displayLang));
     return;
   }
 
+  m_lastReading = [this, buttonName, baseLang, displayLang, text] {
+    toggleOrStartTts(buttonName, baseLang, displayLang, text);
+  };
   startTtsSession(buttonName, text, ttsLang, voiceGender);
 }
 
@@ -1091,7 +984,7 @@ void MainWindow::on_play2_clicked() {
   if (m_playSelected)
     text = m_selectedText;
 
-  toggleOrStartTts("play2", getTransLang(), getTransLang(), text);
+  toggleOrStartTts("play2", getTransLang(), languageName(getTransLang()), text);
 }
 
 void MainWindow::on_play1_clicked() {
@@ -1099,33 +992,47 @@ void MainWindow::on_play1_clicked() {
   if (m_playSelected)
     text = m_selectedText;
 
-  toggleOrStartTts("play1", getSourceLang(), getSourceLang(), text);
+  toggleOrStartTts("play1", getSourceLang(), getLangName(getSourceLang()), text);
 }
 
-void MainWindow::on_src1_textChanged() const {
-  ui->counter->setText(QString::number(ui->src1->toPlainText().length()) +
-                       "/5000");
-  if (ui->src1->toPlainText().length() > 5000) {
-    const int diff = ui->src1->toPlainText().length() - 5000;
-    QString newStr = ui->src1->toPlainText();
-    newStr.chop(diff);
-    ui->src1->setPlainText(newStr);
-    QTextCursor cursor(ui->src1->textCursor());
-    cursor.movePosition(QTextCursor::End, QTextCursor::MoveAnchor);
-    ui->src1->setTextCursor(cursor);
+void MainWindow::on_src1_textChanged() {
+  setDetected(QString());
+  QString text = ui->src1->toPlainText();
+  if (text.size() > kLongestText) {
+    const QString rest = text.mid(kLongestText);
+    text.truncate(kLongestText);
+    {
+      const QSignalBlocker quiet(ui->src1);
+      ui->src1->setPlainText(text);
+    }
+    ui->src1->moveCursor(QTextCursor::End);
+    ui->showNote(tk::ui::State::Warning,
+                 tr("Glate translates 5,000 characters at a time. The last %L1 were left out.")
+                     .arg(rest.size()),
+                 tr("Put the rest in next"),
+                 [this, rest] { ui->src1->setPlainText(rest); });
   }
-  ui->play1->setEnabled(!ui->src1->toPlainText().isEmpty());
+  const bool any = !text.trimmed().isEmpty();
+  ui->counter->setText(tr("%L1 / %L2").arg(text.size()).arg(kLongestText));
+  ui->play1->setEnabled(any);
+  ui->clear->setEnabled(!text.isEmpty() || !ui->src2->document()->isEmpty());
+  if (!m_working)
+    ui->translate->setEnabled(any);
 }
 
-void MainWindow::on_src2_textChanged() const {
-  // enable disable play button if text is not empty
-  ui->play2->setEnabled(!ui->src2->toPlainText().isEmpty());
+void MainWindow::on_src2_textChanged() {
+  const bool any = !ui->src2->document()->isEmpty();
+  for (QToolButton *tool : {ui->play2, ui->copy, ui->share})
+    tool->setEnabled(any);
+  ui->lineByline->setEnabled(any);
+  ui->clear->setEnabled(any || !ui->src1->document()->isEmpty());
 }
 
-void MainWindow::on_copy_clicked() const {
+void MainWindow::on_copy_clicked() {
   const QString text = ui->src2->toPlainText();
   if (!text.isEmpty()) {
     m_clipboard->setText(text);
+    tk::ui::showToast(this, tr("Translation copied"));
   }
 }
 
@@ -1137,7 +1044,7 @@ void MainWindow::on_share_clicked() {
   }
 }
 
-void MainWindow::on_settings_clicked() const {
+void MainWindow::openSettings() const {
   if (m_settingsWidget->isVisible() == false) {
     m_settingsWidget->showNormal();
   }
@@ -1152,7 +1059,7 @@ void MainWindow::on_history_clicked() const {
 
 void MainWindow::on_lineByline_clicked() {
   if (m_translationId.isEmpty()) {
-    showError("Translate something first.");
+    ui->showNote(tk::ui::State::Note, tr("Translate something first."));
     return;
   }
   if (m_lineByLine->isVisible() == false) {
@@ -1166,7 +1073,7 @@ void MainWindow::on_lineByline_clicked() {
         // load translation from cache;
         QFile jsonFile(QDir(utils::returnPath("cache")).filePath(m_translationId + ".glate"));
         if (!jsonFile.open(QFile::ReadOnly)) {
-          showError("Unable to open cached translation file.");
+          ui->showNote(tk::ui::State::Error, tr("This translation is no longer stored. Translate it again."));
           return;
         }
 
@@ -1205,11 +1112,7 @@ QString MainWindow::getLangCode(const QString &langName) const {
   }
 }
 
-void MainWindow::on_help_clicked() {
-  // Right-aligned under the button, as in the mock.
-  const int x = ui->help->width() - m_helpMenu->sizeHint().width();
-  m_helpMenu->popup(ui->help->mapToGlobal(QPoint(x, ui->help->height() + 4)));
-}
+void MainWindow::on_menu_clicked() { tk::ui::popUnder(m_menu, ui->menu); }
 
 void MainWindow::showTour() {
   if (m_slider == nullptr) {
@@ -1225,11 +1128,10 @@ void MainWindow::showTour() {
   }
 }
 
-void MainWindow::on_about_clicked() { m_shell->showAbout(); }
 
 // ── Account / licence ─────────────────────────────────────────────────────────
 
-void MainWindow::on_account_clicked() const {
+void MainWindow::openAccount() const {
     if (m_accountDialog->isVisible()) {
         m_accountDialog->raise();
         m_accountDialog->activateWindow();
@@ -1263,10 +1165,10 @@ void MainWindow::onLicenseStatusUpdated(
             : status.evaluationActive ? "Evaluation"
                                       : "Free");
     m_licenseKnown = true;
-    refreshOfflineIndicator();
+    refreshMark();
     if (!m_pendingOfflineText.isNull()) {
         const QString pending = std::exchange(m_pendingOfflineText, QString());
-        m_loader->stop();
+        setWorking(false);
         translateOffline(pending);
     }
 }
@@ -1290,7 +1192,7 @@ void MainWindow::initOffline() {
   connect(m_settingsWidget, &Settings::offlineModeChanged, this,
           [this](bool enabled) {
             qCInfo(glate::shell::lcOffline) << "offline mode" << (enabled ? "on" : "off");
-            refreshOfflineIndicator();
+            refreshMark();
             // Turning it on with nothing downloaded: show what can be downloaded.
             if (enabled && m_modelStore->installed().isEmpty())
               showOfflineLanguages();
@@ -1308,7 +1210,7 @@ void MainWindow::initOffline() {
             if (requestId != m_offlineRequest)
               return;
             m_offlineRequest = 0;
-            m_loader->stop();
+            setWorking(false);
             // Same shape as Google's reply, so display, history and the
             // line-by-line view work unchanged.
             const QString reply = translationreply::fromLines(pairs);
@@ -1324,14 +1226,14 @@ void MainWindow::initOffline() {
             if (requestId != m_offlineRequest && requestId != 0)
               return;
             m_offlineRequest = 0;
-            m_loader->stop();
+            setWorking(false);
             qCWarning(glate::shell::lcOffline).noquote() << "translation failed:" << message;
             const QString fallbackDetail = std::exchange(m_fallbackDetail, QString());
             if (!fallbackDetail.isNull()) {
               showRateLimitError(fallbackDetail);
               return;
             }
-            showError(tr("Could not translate offline"), QString(), message);
+            showFailure(tr("Could not translate offline"), message, message, false);
           });
 
   updateOfflineSummary();
@@ -1344,11 +1246,10 @@ bool MainWindow::offlineModeEnabled() const {
 
 // 429: Google throttles this address for a while; the connection is fine.
 void MainWindow::showRateLimitError(const QString &detail) {
-  showError(tr("Could not translate"),
-            tr("Google is limiting requests from this computer for now. "
-               "Wait a few minutes and try again, or switch to offline "
-               "translation in Settings."),
-            detail);
+  showFailure(tr("Google is limiting requests"),
+              tr("Google refuses new translations from this computer for now. Try again in a "
+                 "few minutes, or translate offline."),
+              detail, true);
 }
 
 // When Google limits requests, translate the same text on this device if that
@@ -1359,7 +1260,9 @@ bool MainWindow::fallBackOffline(const QString &detail) {
   if (!glate::offline::TranslationEngine::isAvailable() || !m_licenseKnown ||
       !m_hasPremiumAccess || m_onlineText.trimmed().isEmpty())
     return false;
-  const QString from = getSourceLang();
+  QString from = getSourceLang();
+  if (from == QLatin1String("auto"))
+    from = glate::offline::detectLanguage(m_onlineText).language;
   const QString to = getTransLang();
   if (m_offline->plan(from, to).status != TranslationPlan::Status::Ready)
     return false;
@@ -1368,10 +1271,10 @@ bool MainWindow::fallBackOffline(const QString &detail) {
   // Set first: if the engine refuses, its failed() follows and shows the
   // rate-limit error from this detail.
   m_fallbackDetail = detail;
-  m_loader->start();
+  setWorking(true);
   m_offlineRequest = m_offline->translate(from, to, m_onlineText);
   if (m_offlineRequest == 0)
-    m_loader->stop();
+    setWorking(false);
   return true;
 }
 
@@ -1382,14 +1285,14 @@ void MainWindow::translateOffline(const QString &text) {
   if (!m_licenseKnown) {
     const bool waiting = !m_pendingOfflineText.isNull();
     m_pendingOfflineText = text;
-    m_loader->start();
+    setWorking(true);
     if (!waiting)
       QTimer::singleShot(5000, this, [this]() {
         if (m_pendingOfflineText.isNull())
           return;
         m_licenseKnown = true; // no answer: let checkAccess() decide from what it has
         const QString pending = std::exchange(m_pendingOfflineText, QString());
-        m_loader->stop();
+        setWorking(false);
         translateOffline(pending);
       });
     return;
@@ -1400,11 +1303,16 @@ void MainWindow::translateOffline(const QString &text) {
     return;
 
   const QString to = getTransLang();
-  const QString from = glate::offline::knownSource(
-      getSourceLang(), m_settings.value(kLastSourceKey).toString(), to);
-  // Shown in the language box too, so the user sees what was assumed.
-  if (from != getSourceLang() && m_langCode.contains(from))
-    ui->lang1->setCurrentIndex(int(m_langCode.indexOf(from)) + 1);
+  QString from = getSourceLang();
+  if (from == QLatin1String("auto")) {
+    const glate::offline::Detection found = glate::offline::detectLanguage(text);
+    if (!found.isSure() || !m_langCode.contains(found.language) || found.language == to) {
+      askForLanguage(found.candidates);
+      return;
+    }
+    from = found.language;
+    setDetected(from); // the language box names it, so a wrong guess is seen
+  }
   const TranslationPlan plan = m_offline->plan(from, to);
 
   if (plan.status == TranslationPlan::Status::MissingModels) {
@@ -1420,33 +1328,75 @@ void MainWindow::translateOffline(const QString &text) {
     QStringList names;
     for (const QString &code : codes)
       names.append(getLangName(code));
-    QMessageBox box(this);
-    box.setWindowTitle(tr("Offline translation"));
-    box.setIcon(QMessageBox::Information);
-    box.setText(tr("To translate offline, download: %1.").arg(names.join(", ")));
-    box.setInformativeText(
-        tr("Downloads happen once; after that this pair works without internet."));
-    QPushButton *download = box.addButton(tr("Download"), QMessageBox::AcceptRole);
-    box.addButton(QMessageBox::Cancel);
-    box.exec();
-    if (box.clickedButton() == download)
-      showOfflineLanguages(codes);
+    askToDownload(codes, names);
     return;
   }
-  if (plan.status == TranslationPlan::Status::NeedsSourceLanguage) {
-    QMessageBox::information(
-        this, tr("Offline translation"),
-        tr("Choose the language you are translating from. Detecting it "
-           "automatically needs the online service."));
-    return;
-  }
-
   qCInfo(glate::shell::lcOffline) << "offline translation" << from << "->" << to
                                   << text.size() << "characters";
-  m_loader->start();
+  setWorking(true);
   m_offlineRequest = m_offline->translate(from, to, text);
   if (m_offlineRequest == 0)
-    m_loader->stop(); // failed() follows with the reason
+    setWorking(false); // failed() follows with the reason
+}
+
+// The text is too short to tell its language: one press chooses it and translates.
+void MainWindow::askForLanguage(const QStringList &candidates) {
+  QStringList offered;
+  const auto offer = [&](const QString &code) {
+    if (offered.size() < 3 && m_langCode.contains(code) && code != getTransLang() &&
+        !offered.contains(code))
+      offered.append(code);
+  };
+  for (const QString &code : candidates)
+    offer(code);
+  offer(m_settings.value(kLastSourceKey).toString());
+  offer(QStringLiteral("en"));
+  for (const auto &model : m_modelStore->installed())
+    offer(glate::offline::toGlateCode(
+        model.from == glate::offline::kPivotLanguage ? model.to : model.from));
+
+  setWorking(false);
+  ui->src2->clear();
+  auto *state = new tk::ui::EmptyState(
+      QStringLiteral("languages"), tr("Which language is this?"),
+      tr("The text is too short to tell. Choose one, or write a little more."));
+  for (const QString &code : std::as_const(offered)) {
+    QPushButton *choice = tk::ui::button(languageName(code));
+    connect(choice, &QPushButton::clicked, this, [this, code] {
+      setDetected(code);
+      translate_clicked();
+    });
+    state->addAction(choice);
+  }
+  QPushButton *other = tk::ui::button(tr("Another..."), tk::ui::Kind::Flat);
+  other->setToolTip(tr("Opens the list of languages under your text"));
+  connect(other, &QPushButton::clicked, ui->lang1, &QComboBox::showPopup);
+  state->addAction(other);
+  ui->showState(state);
+}
+
+void MainWindow::askToDownload(const QStringList &codes, const QStringList &names) {
+  setWorking(false);
+  auto *sheet = new tk::ui::Sheet(
+      tr("Download %1 to translate offline?").arg(QLocale().createSeparatedList(names)));
+  const QString pair = tr("%1 to %2").arg(getLangName(getSourceLang()), getLangName(getTransLang()));
+  sheet->body()->addWidget(new tk::ui::Paragraph(
+      tr("%1 needs one download. After that the two work without internet.").arg(pair)));
+  const tk::ui::FootButtons foot = sheet->setFoot(tr("Download"));
+  tk::ui::setButtonIcon(foot.primary, QStringLiteral("download"));
+  connect(foot.primary, &QPushButton::clicked, sheet, [this, sheet, codes] {
+    sheet->finish(true);
+    showOfflineLanguages(codes);
+  });
+  QPushButton *online = tk::ui::button(tr("Translate online"), tk::ui::Kind::Default);
+  online->setToolTip(tr("This text only; offline mode stays on"));
+  connect(online, &QPushButton::clicked, sheet, [this, sheet] {
+    sheet->finish(true);
+    m_onlineOnce = true;
+    translate_clicked();
+  });
+  sheet->addFootLead(online);
+  sheet->open(this);
 }
 
 void MainWindow::showOfflineLanguages(const QStringList &downloadCodes) {
@@ -1491,48 +1441,11 @@ void MainWindow::updateOfflineSummary() {
 
 void MainWindow::initShell() {
   m_shell = new GlateShell(this, [this]() { return diagnosticsLines(); });
-  m_helpMenu = m_shell->createHelpMenu(this, [this]() { showTour(); });
+  buildMenus();
   auto *keys = new QShortcut(QKeySequence(Qt::Key_F1), this);
   keys->setContext(Qt::ApplicationShortcut);
   connect(keys, &QShortcut::activated, m_shell, &GlateShell::showShortcuts);
 
-  // The "Offline" pill takes the top bar's centre, where an empty logo label sat.
-  m_offlinePill = new glate::shell::StatusPill(
-      tr("Offline"), glate::shell::icons::path(QStringLiteral("laptop")), this);
-  m_offlinePill->setObjectName(QStringLiteral("offlinePill"));
-  m_offlinePill->setToolTip(tr("Offline mode is on: translations happen on this "
-                               "computer. Click to manage languages."));
-  connect(m_offlinePill, &QAbstractButton::clicked, this,
-          [this]() { showOfflineLanguages(); });
-  const int logoIndex = ui->horizontalLayout_3->indexOf(ui->label);
-  ui->label->hide();
-  ui->horizontalLayout_3->insertWidget(logoIndex, m_offlinePill);
-
-  // "Translated on this device" under an offline result.
-  m_offlineCaption = new QLabel(ui->src2->viewport());
-  m_offlineCaption->setObjectName(QStringLiteral("offlineCaption"));
-  m_offlineCaption->setAttribute(Qt::WA_TransparentForMouseEvents);
-  m_offlineCaption->hide();
-
-  // First run: a card in the empty result pane instead of a popup.
-  m_welcome = new glate::shell::WelcomeCard(
-      tr("Welcome to Glate"),
-      tr("Translate text and listen to it, online or on this computer."),
-      {{glate::shell::icons::path(QStringLiteral("type")),
-        tr("Type or paste on the left, then press <kbd>Shift</kbd> + <kbd>Enter</kbd> or "
-           "the arrow.")},
-       {glate::shell::icons::path(QStringLiteral("swap")),
-        tr("Pick both languages below; the middle button swaps them.")},
-       {glate::shell::icons::path(QStringLiteral("laptop")),
-        tr("Turn on offline mode in Settings to translate without internet "
-           "(Pro).")}},
-      tr("Take the tour"), glate::shell::icons::path(QStringLiteral("sparkles")),
-      ui->src2->viewport());
-  m_resultPlaceholder = ui->src2->placeholderText();
-  connect(m_welcome, &glate::shell::WelcomeCard::buttonClicked, this,
-          [this]() { showTour(); });
-
-  ui->src2->viewport()->installEventFilter(this);
   connect(ui->src1, &QTextEdit::textChanged, this, [this]() { updateWelcomeCard(); });
   connect(ui->src2, &QTextEdit::textChanged, this, [this]() {
     if (ui->src2->document()->isEmpty()) {
@@ -1540,13 +1453,9 @@ void MainWindow::initShell() {
       m_resultFallback = false;
     }
     updateOfflineCaption();
-    updateWelcomeCard();
   });
-  if (m_theme != nullptr)
-    connect(m_theme, &ThemeController::effectiveModeChanged, this,
-            [this]() { refreshOfflineIndicator(); updateOfflineCaption(); });
 
-  refreshOfflineIndicator();
+  refreshMark();
   updateOfflineCaption();
   updateWelcomeCard();
 }
@@ -1579,81 +1488,92 @@ QStringList MainWindow::diagnosticsLines() const {
   };
 }
 
-void MainWindow::refreshOfflineIndicator() {
-  if (m_offlinePill == nullptr)
-    return;
-  // Hidden once the licence is known to have lapsed: translating then asks to upgrade.
-  const bool on = offlineModeEnabled() && (!m_licenseKnown || m_hasPremiumAccess);
-  m_offlinePill->setVisible(on);
-
-  // The arrow in the text colour; offline adds a green dot (redrawn with the theme).
-  QPixmap arrow = glate::shell::icons::pixmap(
-      QStringLiteral("next"),
-      glate::shell::icons::color(glate::shell::icons::Tone::Text, this), 64);
-  if (on) {
-    QPainter painter(&arrow);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(QPen(palette().color(QPalette::Window), 4));
-    painter.setBrush(glate::shell::offlineColor(this));
-    painter.drawEllipse(QRectF(42, 4, 18, 18));
-  }
-  m_translate->setIcon(QIcon(arrow));
+void MainWindow::refreshMark() {
+  // Not Offline once the licence is known to have lapsed: translating then asks to upgrade.
+  const bool offline = offlineModeEnabled() && (!m_licenseKnown || m_hasPremiumAccess);
+  ui->mark->setMode(offline        ? ModeMark::Mode::Offline
+                    : m_noInternet ? ModeMark::Mode::NoInternet
+                                   : ModeMark::Mode::Online);
   updateTranslateToolTip();
 }
 
-void MainWindow::updateOfflineCaption() {
-  if (m_offlineCaption == nullptr)
-    return;
-  const bool show = m_resultOffline && !ui->src2->document()->isEmpty();
-  if (show) {
-    const QColor muted = glate::shell::mutedColor(this);
-    const QColor green = glate::shell::offlineColor(this);
-    const QPixmap icon = glate::shell::tintedIcon(
-        glate::shell::icons::path(QStringLiteral("laptop")), green).pixmap(14, 14);
-    QByteArray png;
-    QBuffer buffer(&png);
-    buffer.open(QIODevice::WriteOnly);
-    icon.save(&buffer, "PNG");
-    m_offlineCaption->setText(
-        QStringLiteral("<img src=\"data:image/png;base64,%1\" width=14 height=14> "
-                       "<span style=\"color:%2\">%3</span>")
-            .arg(QString::fromLatin1(png.toBase64()), muted.name(),
-                 (m_resultFallback
-                      ? tr("Google is limiting requests, so this was translated "
-                           "on this device, %1")
-                      : tr("Translated on this device, %1"))
-                     .arg(m_resultPair)
-                     .toHtmlEscaped()));
+void MainWindow::buildMenus() {
+  m_menu = new QMenu(this);
+  const auto item = [this](QMenu *menu, const char *icon, const QString &name, auto &&run,
+                           const QKeySequence &key = {}) {
+    QAction *action = tk::ui::addMenuItem(menu, QLatin1String(icon), name, key);
+    connect(action, &QAction::triggered, this, run);
+    addAction(action); // so its key works while the menu is closed
+    return action;
+  };
+  item(m_menu, "settings", tr("Settings"), [this] { openSettings(); },
+       QKeySequence(Qt::CTRL | Qt::Key_Comma));
+  item(m_menu, "laptop", tr("Offline languages..."), [this] { showOfflineLanguages(); });
+  item(m_menu, "user", tr("Account"), [this] { openAccount(); });
+  m_menu->addSeparator();
+  item(m_menu, "sparkles", tr("Welcome tour"), [this] { showTour(); });
+  item(m_menu, "keyboard", tr("Keyboard shortcuts"), [this] { m_shell->showShortcuts(); },
+       QKeySequence(Qt::Key_F1));
+  item(m_menu, "newspaper", tr("What's new"), [this] { m_shell->showWhatsNew(); });
+  item(m_menu, "bug", tr("Report a problem"), [this] { m_shell->showBugReport(); });
+  item(m_menu, "folder", tr("Open log folder"), [] { GlateShell::openLogFolder(); });
+  item(m_menu, "heart", tr("Donate"), [] { GlateShell::openDonate(); });
+  item(m_menu, "info", tr("About Glate"), [this] { m_shell->showAbout(); });
+  item(m_menu, "layout-grid", tr("More apps from Ktechpit"), [this] { m_shell->showMoreApps(); });
+  m_menu->addSeparator();
+  item(m_menu, "power", tr("Quit"), [this] {
+         m_forceQuit = true;
+         close();
+       }, QKeySequence(Qt::CTRL | Qt::Key_Q));
+
+  // The mark at the top: where translations are made.
+  auto *modes = new QMenu(this);
+  auto *group = new QActionGroup(modes);
+  QAction *online = item(modes, "globe", tr("Translate online"), [this] { setOfflineMode(false); });
+  QAction *offline =
+      item(modes, "laptop", tr("Translate offline"), [this] { setOfflineMode(true); });
+  for (QAction *mode : {online, offline}) {
+    mode->setCheckable(true);
+    group->addAction(mode);
   }
-  m_offlineCaption->setVisible(show);
-  positionPaneOverlays();
+  tk::ui::setProMark(offline, true);
+  offline->setVisible(glate::offline::TranslationEngine::isAvailable());
+  modes->addSeparator();
+  item(modes, "languages", tr("Offline languages..."), [this] { showOfflineLanguages(); });
+  connect(ui->mark, &QAbstractButton::clicked, this, [this, modes, online, offline] {
+    (ui->mark->mode() == ModeMark::Mode::Offline ? offline : online)->setChecked(true);
+    modes->popup(ui->mark->mapToGlobal(QPoint(0, ui->mark->height() + tk::ui::gap::tight())));
+  });
+}
+
+void MainWindow::setOfflineMode(bool on) {
+  if (on && m_licenseKnown &&
+      !LicenseService::instance()->checkAccess(tr("Offline translation")))
+    return;
+  m_noInternet = false;
+  m_settingsWidget->setOfflineModeChecked(on);
+  Q_EMIT m_settingsWidget->offlineModeChanged(on);
+}
+
+void MainWindow::updateOfflineCaption() {
+  const bool shown = m_resultOffline && !ui->src2->document()->isEmpty();
+  ui->setCaption(!shown ? QString()
+                 : m_resultFallback
+                     ? tr("Google is limiting requests, so this was translated on this computer")
+                     : tr("Translated on this computer"));
 }
 
 void MainWindow::updateWelcomeCard() {
-  if (m_welcome == nullptr)
-    return;
-  const bool show = ui->src1->document()->isEmpty() &&
-                    ui->src2->document()->isEmpty() &&
-                    m_settings.value(kTranslationCountKey, 0).toInt() <
-                        kWelcomeTranslations;
-  m_welcome->setVisible(show);
-  // The card sits on the pane; its placeholder would show through.
-  ui->src2->setPlaceholderText(show ? QString() : m_resultPlaceholder);
-  positionPaneOverlays();
-}
-
-void MainWindow::positionPaneOverlays() {
-  const QRect area = ui->src2->viewport()->rect();
-  // isHidden(), not isVisible(): before the window is shown nothing is visible.
-  if (m_welcome != nullptr && !m_welcome->isHidden())
-    m_welcome->setGeometry(area);
-  if (m_offlineCaption != nullptr && !m_offlineCaption->isHidden()) {
-    m_offlineCaption->adjustSize();
-    m_offlineCaption->move(area.left() + 12,
-                           area.bottom() - m_offlineCaption->height() - 8);
-    m_offlineCaption->raise();
+  const bool wanted = ui->src1->document()->isEmpty() && ui->src2->document()->isEmpty() &&
+                      m_settings.value(kTranslationCountKey, 0).toInt() < kWelcomeTranslations;
+  if (wanted && m_welcome == nullptr) {
+    m_welcome = welcomeState([this] { showTour(); });
+    ui->showState(m_welcome);
+  } else if (!wanted && m_welcome != nullptr && ui->state() == m_welcome) {
+    ui->clearState();
   }
 }
+
 
 // ── Developer aid ───────────────────────────────────────────────────────────
 //
@@ -1675,7 +1595,7 @@ void MainWindow::debugRun() {
   if (qEnvironmentVariableIsSet("GLATE_DEBUG_OFFLINE")) {
     m_settingsWidget->setOfflineModeChecked(
         qEnvironmentVariable("GLATE_DEBUG_OFFLINE") == QStringLiteral("1"));
-    refreshOfflineIndicator(); // setOfflineModeChecked() emits nothing
+    refreshMark(); // setOfflineModeChecked() emits nothing
   }
 
   const QStringList langs = qEnvironmentVariable("GLATE_DEBUG_LANGS").split(':');
@@ -1712,7 +1632,7 @@ void MainWindow::debugRun() {
     // After the translation has had time to land.
     QTimer::singleShot(3000, this, [this, open]() {
       if (open == QStringLiteral("settings"))
-        on_settings_clicked();
+        openSettings();
       else if (open == QStringLiteral("history"))
         on_history_clicked();
       else if (open == QStringLiteral("linebyline"))
@@ -1720,17 +1640,17 @@ void MainWindow::debugRun() {
       else if (open == QStringLiteral("share"))
         on_share_clicked();
       else if (open == QStringLiteral("about")) {
-        on_about_clicked();
+        m_shell->showAbout();
         if (auto *tabs = m_shell->aboutDialog()->findChild<QTabWidget *>(
                 QStringLiteral("aboutTabs")))
           tabs->setCurrentIndex(
               qEnvironmentVariableIntValue("GLATE_DEBUG_ABOUT_TAB"));
       }
       else if (open == QStringLiteral("account"))
-        on_account_clicked();
+        openAccount();
       else if (open == QStringLiteral("plans")) {
         // The Plans window opens from Account and runs modally.
-        on_account_clicked();
+        openAccount();
         QTimer::singleShot(500, this, [this]() {
           QMetaObject::invokeMethod(m_accountDialog,
                                     "on_planCompareButton_clicked");
@@ -1745,14 +1665,10 @@ void MainWindow::debugRun() {
       else if (open == QStringLiteral("shortcuts"))
         m_shell->showShortcuts();
       else if (open == QStringLiteral("helpmenu"))
-        on_help_clicked();
+        on_menu_clicked();
       else if (open == QStringLiteral("error"))
-        showError(tr("Could not translate"),
-                  tr("Google is limiting requests from this computer for now. "
-                     "Wait a few minutes and try again, or switch to offline "
-                     "translation in Settings."),
-                  QStringLiteral("Error transferring translate.googleapis.com - "
-                                 "server replied with status code 429"));
+        showRateLimitError(QStringLiteral("Error transferring translate.googleapis.com - "
+                                          "server replied with status code 429"));
     });
   }
 
@@ -1773,15 +1689,13 @@ void MainWindow::debugRun() {
         shot = m_shell->bugReportDialog();
       else if (open == QStringLiteral("shortcuts"))
         shot = m_shell->shortcutsDialog();
-      else if (open == QStringLiteral("error"))
-        shot = m_error;
       if (shot == nullptr)
         shot = this;
       if (open == QStringLiteral("helpmenu")) {
         // A popup is its own window: paint the main window with the menu on it.
         QPixmap canvas = grab();
         QPainter painter(&canvas);
-        painter.drawPixmap(mapFromGlobal(m_helpMenu->pos()), m_helpMenu->grab());
+        painter.drawPixmap(mapFromGlobal(m_menu->pos()), m_menu->grab());
         painter.end();
         canvas.save(spec.first());
         QApplication::quit();

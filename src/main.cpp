@@ -15,8 +15,8 @@
 #include "LogSink.h"
 #include "Logging.h"
 
-#include <AppTheme.h>
-#include <ThemeController.h>
+#include "theme.h"
+
 #include <WindowChrome.h>
 
 // Unique name for the local socket used as a single-instance lock.
@@ -93,35 +93,8 @@ int main(int argc, char *argv[]) {
       << qVersion() << "on" << QGuiApplication::platformName();
   // ─────────────────────────────────────────────────────────────────────────
 
-  // ── AppChrome: self-contained theming + client-side decoration ────────────
-  // Apply the light/dark mode picked in Settings → Appearance
-  // (Fusion/Fusion 2, follow-system/light/dark) and track the OS scheme live.
-  // Replaces glate's bundled qbreeze stylesheet.
+  glate::applyTheme(a);
   QSettings appSettings; // org/app name already set above
-  // Glate has one theme, Fusion 2; only light, dark or follow system is
-  // stored, under a new key. A valid old choice carries over once; the old
-  // keys go, so an old "fusion" skin value is never read again.
-  if (!appSettings.contains("theme/mode")) {
-    const QString old = appSettings.value("appearance/mode").toString();
-    const bool valid = old == QLatin1String("light") ||
-                       old == QLatin1String("dark") ||
-                       old == QLatin1String("system");
-    appSettings.setValue("theme/mode", valid ? old : QStringLiteral("system"));
-  }
-  appSettings.remove("appearance/skin");
-  appSettings.remove("appearance/mode");
-  appSettings.remove("appearance/accent"); // one fixed accent now
-  const QString mode = appSettings.value("theme/mode", "system").toString();
-  // Omnidict's blues, inside the range of Glate's icon gradient: #1C71D8 fills
-  // selections and primary buttons in both schemes (white text reads on it);
-  // on dark, text, links and glyphs in the accent use the lighter #62A0EA.
-  const QColor accent(0x1c, 0x71, 0xd8);
-  AppTheme::Accents accents;
-  accents.highlight = accent;
-  accents.accentTextDark = QColor(0x62, 0xa0, 0xea);
-  auto *themeController = new ThemeController(a, accents, &a);
-  themeController->configure(AppTheme::Skin::Fusion2,
-                             AppTheme::modeFromString(mode), accent);
 
   // Client-side decoration (opt-in via Settings). When on, give the app's own
   // dialogs the same custom title bar (close + maximize).
@@ -149,7 +122,7 @@ int main(int argc, char *argv[]) {
 #endif
   ktechpit::AppCatalog::init(appsConfig);
 
-  MainWindow w(themeController);
+  MainWindow w;
 
   // When a second instance connects, bring this window to the front.
   QObject::connect(&instanceServer, &QLocalServer::newConnection, &w,

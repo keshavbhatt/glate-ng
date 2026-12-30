@@ -1,4 +1,5 @@
 #include "AppStrip.h"
+#include "MoreAppsDialog.h"
 #include "ShellIcons.h"
 #include "ShellStyle.h"
 #include "glateshell.h"
@@ -17,7 +18,6 @@
 #include <QDir>
 #include <QFile>
 #include <QLabel>
-#include <QMenu>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -86,7 +86,6 @@ QList<AboutInfo::Row> openSource()
          QApplication::translate("GlateShell", "MPL-2.0, with Marian, sentencepiece, intgemm, ruy "
                                                        "and ssplit (MIT, Apache-2.0, BSD)")},
         {u"KtechpitApps"_s, u"MIT"_s},
-        {u"QtWaitingSpinner"_s, u"MIT"_s},
         {u"Lucide icons"_s, u"ISC"_s},
     };
 }
@@ -226,25 +225,18 @@ void GlateShell::showWhatsNewIfUpdated()
     }
 }
 
-QMenu* GlateShell::createHelpMenu(QWidget* parent, const std::function<void()>& tour)
+void GlateShell::openLogFolder()
 {
-    auto* menu = new QMenu(parent);
-    menu->setMinimumWidth(230);
-    namespace icons = glate::shell::icons;
-    icons::bind(menu->addAction(tr("Welcome tour"), this, tour), u"sparkles"_s);
-    icons::bind(menu->addAction(tr("What's new in %1").arg(QApplication::applicationVersion()), this,
-                                &GlateShell::showWhatsNew),
-                u"star"_s);
-    QAction* keys = menu->addAction(tr("Keyboard shortcuts"), this, &GlateShell::showShortcuts);
-    icons::bind(keys, u"keyboard"_s);
-    keys->setShortcut(QKeySequence(u"F1"_s));
-    menu->addSeparator();
-    icons::bind(menu->addAction(tr("Report a bug..."), this, [this]() { showBugReport(); }), u"bug"_s);
-    icons::bind(menu->addAction(tr("Open log folder"), this,
-                                []() {
-                                    QDir().mkpath(logDirectory());
-                                    QDesktopServices::openUrl(QUrl::fromLocalFile(logDirectory()));
-                                }),
-                u"folder"_s);
-    return menu;
+    QDir().mkpath(logDirectory());
+    QDesktopServices::openUrl(QUrl::fromLocalFile(logDirectory()));
+}
+
+void GlateShell::openDonate()
+{
+    QDesktopServices::openUrl(QUrl(u"https://paypal.me/keshavnrj/9"_s));
+}
+
+void GlateShell::showMoreApps()
+{
+    present(new ktechpit::MoreAppsDialog(u"menu"_s, m_window));
 }

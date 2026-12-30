@@ -94,6 +94,7 @@ parts:
       - libx11-dev
       - libxcb1-dev
       - libx11-xcb-dev
+      - libxkbcommon-dev # ktechpit-style uses Qt's private GUI package, which asks for it
       - pkg-config
       - libpulse-dev
     stage-packages:
