@@ -17,7 +17,8 @@ PAGES = [
         "Line by line and History have words beside their icons. Help, Settings, Account and About move into one main menu, as in Omnidict.",
         "New: while a text is translated the last one stays, paler, and the arrow shows a ring. Copy says it copied.",
         ASK + "a text over 5,000 characters is cut off silently today. Here a line says how much was left out, with a button that puts the rest in next.",
-        "<b>Changed 2026-12-31, at your word:</b> less empty space. The two texts stand side by side with the arrow in a narrow column between them, clear of the scroll bars, and the languages share one bar under both with Swap in the middle, as in 4.6.1. The bars and margins are lower.",
+        "<b>Changed 2026-12-31, at your word:</b> less empty space. The two texts stand side by side with the arrow on the line between them, and the languages share one bar under both with Swap in the middle, as in 4.6.1. The bars and margins are lower.",
+        ASK + "the Middle switch above shows two ways to keep the arrow off the scroll bar: the left text's scroll bar moves to the left, as you suggested, or the arrow gets a narrow column. See A long text.",
         ASK + "the icon and the name Glate leave the bar, since the title bar above says both. History and Line by line move to the left, where they were in 4.6.1.",
         PRO_LABEL]),
     ("offline", "main-offline.html", "Online and offline", "The mark at the top, the switch on 429, a missing language, finding the language", [

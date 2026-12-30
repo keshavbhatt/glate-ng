@@ -12,7 +12,7 @@
   const kept = () => { try { return localStorage.getItem(KEPT); } catch (e) { return ""; } };
   const keep = v => { try { localStorage.setItem(KEPT, v); } catch (e) { /* file pages may not store */ } };
   d.state.theme = q.get("theme") || (kept() === "light" ? "light" : "dark");
-  const view = { scale: q.get("scale") || "100", win: q.get("win") || "1100", plan: q.get("plan") || "trial" };
+  const view = { scale: q.get("scale") || "100", win: q.get("win") || "1100", plan: q.get("plan") || "trial", middle: q.get("middle") || "line" };
   const free = () => view.plan === "free"; // the Pro label is for people on Free only
   const PRO = () => (free() ? d.pro() : "");
   const W = () => (view.win === "1024" ? [1024, 640] : [1100, 680]);
@@ -39,7 +39,7 @@
   function main(o = {}) {
     const [w, h] = W(), off = o.text ? "" : "disabled", none = o.result ? "" : "disabled";
     const n = o.over || (o.text || "").length;
-    const left = `<div class="gl-pane"><div class="gl-text${o.text ? "" : " ph"}">${o.text ? esc(o.text) : (o.focus ? `<i class="gl-caret"></i>` : "") + "Type or paste the text to translate"}</div></div>`;
+    const left = `<div class="gl-pane"><div class="gl-text${o.text ? "" : " ph"}"><div class="in">${o.text ? esc(o.text) : (o.focus ? `<i class="gl-caret"></i>` : "") + "Type or paste the text to translate"}</div></div></div>`;
     const right = `<div class="gl-pane">${o.html ? `<div class="gl-mid">${o.html}</div>` : `<div class="gl-text${o.result ? (o.old ? " old" : "") : " ph"}">${o.result ? esc(o.result) : "The translation appears here"}</div>`}${o.caption ? `<div class="gl-cap">${o.caption}</div>` : ""}</div>`;
     const go = B("", { kind: "primary", icon: "arrow-right", tip: o.working ? "Translating" : o.offline ? "Translate offline" : "Translate", key: "Shift+Enter", state: o.working ? "busy" : off }).replace('class="k-btn', 'class="gl-go k-btn');
     const tight = W()[0] / scaleNow() < 800;
@@ -48,7 +48,7 @@
     const langs = `<div class="gl-langs"><div class="half">${flat(o.reading === 1 ? "square" : "volume-2", o.reading === 1 ? "Stop reading" : "Read the text aloud", "", off)}${flat("clipboard-paste", "Paste", "Ctrl+Shift+V")}${flat("x", "Clear both texts", "Ctrl+Backspace", off)}${count}<span class="grow"></span>${d.combo({ value: o.from || "English", lead: tight ? null : o.from === "Auto Detect" ? "wand" : "languages" })}</div>
       ${flat("arrow-left-right", o.from === "Auto Detect" ? "Choose the language of the text to swap the two" : "Swap the languages", "Ctrl+Shift+X", o.from === "Auto Detect" ? "disabled" : "")}
       <div class="half">${d.combo({ value: o.to || "French", lead: tight ? null : "languages" })}<span class="grow"></span>${flat("copy", "Copy the translation", "Ctrl+Shift+C", none)}${flat("share-2", "Share or export", "Ctrl+Shift+S", none)}${flat(o.reading === 2 ? "square" : "volume-2", o.reading === 2 ? "Stop reading" : "Read the translation aloud", "", none)}</div></div>`;
-    return d.win({ w, h, main: bar(o) + (o.note ? `<div class="gl-top">${o.note}</div>` : "") + `<div class="gl-body">${left}<div class="gl-gutter">${go}</div>${right}</div>${langs}` + (o.pop || ""),
+    return d.win({ w, h, main: bar(o) + (o.note ? `<div class="gl-top">${o.note}</div>` : "") + `<div class="gl-body${view.middle === "line" ? " line" : ""}">${left}<div class="gl-gutter">${go}</div>${right}</div>${langs}` + (o.pop || ""),
       winOverlay: o.sheet || (o.toast ? `<span class="gl-toast">${o.toast}</span>` : ""), winOverlayAt: o.sheet ? "" : "bottom" });
   }
   const done = (o = {}) => main(Object.assign({ text: EN, result: FR }, o));
@@ -229,7 +229,8 @@
       <span><b>Desktop text</b>${radios("size", [["10", "10 pt"], ["11", "11 pt"], ["13", "13 pt"]], S.size)}</span>
       <span><b>Size of text and controls</b>${radios("scale", [["100", "100%"], ["110", "110%"], ["125", "125%"], ["150", "150%"]], view.scale)}</span>
       <span><b>Window</b>${radios("win", [["1100", "1100 by 680"], ["1024", "1024 by 640"]], view.win)}</span>
-      <span><b>Plan</b>${radios("plan", [["trial", "first 15 days, or Pro"], ["free", "Free"]], view.plan)}</span></div>
+      <span><b>Plan</b>${radios("plan", [["trial", "first 15 days, or Pro"], ["free", "Free"]], view.plan)}</span>
+      ${o.screen === "main" ? `<span><b>Middle</b>${radios("middle", [["line", "arrow on the line, left scroll bar at the left"], ["column", "arrow in its own column"]], view.middle)}</span>` : ""}</div>
       <div class="pg"><h1>${esc(o.title)}${o.approved ? `<span class="gl-mark ok">Approved ${o.approved}</span>` : `<span class="gl-mark">Unapproved</span>`}</h1>
       <ol class="gl-notes">${o.notes.map(n => `<li>${n}</li>`).join("")}</ol><div id="ds-root"></div></div>`;
     const draw = () => {
