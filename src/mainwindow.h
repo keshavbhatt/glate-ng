@@ -59,8 +59,8 @@ protected slots:
 private slots:
 
   void on_clear_clicked();
-  void on_paste_clicked() const;
-  void on_switch_lang_clicked() const;
+  void on_paste_clicked();
+  void on_switch_lang_clicked();
   void on_lang1_currentIndexChanged(int index);
   void on_lang2_currentIndexChanged(int index);
   void on_play2_clicked();
@@ -89,6 +89,7 @@ private slots:
   void translate_clicked();
   void init_history();
   QString getTransLang() const;
+  // What Auto Detect found counts as the language of the text; "auto" while nothing was found.
   QString getSourceLang() const;
   void init_settings();
   void translateSelection();
@@ -101,6 +102,13 @@ private slots:
   void setDetected(const QString &code);
   QString languageName(const QString &code) const;
   void askForLanguage(const QStringList &candidates);
+  void sayAlreadyIn(const QString &code, const QStringList &candidates);
+  void sayNotOffline(const QStringList &codes);
+  // Replaces the text to translate; Ctrl+Z brings the one before back.
+  void setSourceText(const QString &text);
+  void loadLines();
+  QString detectedBy(const QString &reply) const;
+  void readSelectionOr(const QString &button, const QTextEdit *box, const QString &language);
   void askToDownload(const QStringList &codes, const QStringList &names);
   void buildMenus();
   void setOfflineMode(bool on);
@@ -116,7 +124,6 @@ private slots:
   bool fallBackOffline(const QString &detail);
   void updateWelcomeCard();
   QString getLangName(const QString &langCode) const;
-  QString getLangCode(const QString &langName) const;
   static void saveByTransId(const QString &translationId, const QString &reply);
   void processTranslation(const QString &reply);
   // Offline translation (modules/OfflineTranslation, Pro).
@@ -183,8 +190,15 @@ private:
   QMenu                     *m_menu           = nullptr;
   bool                       m_working        = false;
   bool                       m_noInternet     = false; // the last translation could not reach Google
+  bool                       m_listAsked      = false; // the list of offline languages, for this text
   bool                       m_onlineOnce     = false; // this text online although offline mode is on
-  QString                    m_detected;               // what Auto Detect found offline
+  QString                    m_detected;               // what Auto Detect found
+  QString                    m_seenText;               // the text to translate, as last seen
+  // The translation on its way, and the one shown: the boxes may have changed since.
+  struct Pair { QString from, to; };
+  Pair                       m_asked;
+  QString                    m_askedText;
+  Pair                       m_shown;
   std::function<void()>      m_lastReading;            // for Try again
   bool                       m_nextResultOffline = false; // set before processTranslation()
   bool                       m_resultOffline  = false;    // what src2 shows now

@@ -25,6 +25,17 @@ QString text(const QList<QStringList> &sentences) {
   return joined;
 }
 
+QString detected(const QString &reply) {
+  const QString code =
+      QJsonDocument::fromJson(reply.toUtf8()).array().at(2).toString();
+  // Codes the service still answers with, beside the ones the list has.
+  if (code == QLatin1String("jw"))
+    return QStringLiteral("jv");
+  if (code == QLatin1String("he"))
+    return QStringLiteral("iw");
+  return code;
+}
+
 QString fromLines(const QList<QStringList> &lines) {
   QJsonArray list;
   for (qsizetype i = 0; i < lines.size(); ++i) {

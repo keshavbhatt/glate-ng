@@ -111,5 +111,7 @@ endforeach()
 add_test(NAME tst_app COMMAND tst_guards anOldVoiceIsKept theKeyboardStaysOnItsRow
     everyPlanIsNamed theEndIsSaidOnce freeReadsTwentyTextsADay
     theProQuestionLeavesTheChoiceAsItWas
-    historyTakesBackWhatWasRemoved ffmpegGetsOneChain)
+    historyTakesBackWhatWasRemoved nothingIsLeftOfWhatWasRemoved longTextsAreCutForReading
+    languagesHaveCodes theTextsKeepTheirSizeAndCanBeTakenBack anOldEntryOpensAsItWas
+    ffmpegGetsOneChain)
 set_tests_properties(tst_app PROPERTIES ENVIRONMENT "${GLATE_TEST_ENV}" LABELS "gui" TIMEOUT 60)

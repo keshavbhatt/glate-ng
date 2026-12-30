@@ -24,6 +24,14 @@ private Q_SLOTS:
         QCOMPARE(translationreply::text(pairs), u"Hallo"_s);
     }
 
+    void namesTheLanguageItFound()
+    {
+        QCOMPARE(translationreply::detected(uR"([[["Hello","Hallo"]],null,"de"])"_s), u"de"_s);
+        QCOMPARE(translationreply::detected(uR"([[["Hello","x"]],null,"jw"])"_s), u"jv"_s);
+        QVERIFY(translationreply::detected(uR"([[["Hello","Hallo"]]])"_s).isEmpty());
+        QVERIFY(translationreply::detected(QString()).isEmpty());
+    }
+
     void offlineLinesComeBackAsTheyWere()
     {
         const QList<QStringList> lines{{u"Eins"_s, u"One"_s}, {QString(), QString()}, {u"Zwei"_s, u"Two"_s}};

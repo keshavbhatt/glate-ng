@@ -11,6 +11,8 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
+#include <QElapsedTimer>
+#include <QKeyEvent>
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
@@ -62,6 +64,38 @@ QWidget *settingRow(const QString &title, const QString &note, const QList<QWidg
   }
   return row;
 }
+
+// In a long menu: typing the first letters of an entry goes to it, as in a drop-down.
+class TypeToFind : public QObject {
+public:
+  explicit TypeToFind(QMenu *menu) : QObject(menu), m_menu(menu) {}
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override {
+    if (event->type() == QEvent::KeyPress) {
+      const QString typed = static_cast<QKeyEvent *>(event)->text();
+      if (!typed.isEmpty() && typed.at(0).isPrint()) {
+        if (!m_last.isValid() || m_last.elapsed() > QApplication::keyboardInputInterval() * 2)
+          m_typed.clear();
+        m_last.start();
+        m_typed += typed;
+        for (QAction *action : m_menu->actions()) {
+          if (action->text().startsWith(m_typed, Qt::CaseInsensitive)) {
+            m_menu->setActiveAction(action);
+            break;
+          }
+        }
+        return true;
+      }
+    }
+    return QObject::eventFilter(watched, event);
+  }
+
+private:
+  QMenu *m_menu;
+  QString m_typed;
+  QElapsedTimer m_last;
+};
 
 void clearLayout(QLayout *layout) {
   while (QLayoutItem *item = layout->takeAt(0)) {
@@ -225,6 +259,7 @@ void Settings::fillVoices() {
                                                : QStringLiteral("male"));
                 fillVoices();
               });
+    menu->installEventFilter(new TypeToFind(menu));
     menu->popup(add->mapToGlobal(QPoint(0, add->height() + gap::tight())));
   });
   column->addWidget(add, 0, Qt::AlignLeading);

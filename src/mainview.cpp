@@ -224,6 +224,8 @@ MainView::MainView(QWidget *parent) : QWidget(parent) {
 
   connect(notifier(), &StyleNotifier::scaleChanged, this, &MainView::applyFonts,
           Qt::QueuedConnection);
+  // Another theme styles the app anew, which gives the texts the app's own font.
+  connect(notifier(), &StyleNotifier::changed, this, &MainView::applyFonts, Qt::QueuedConnection);
   applyFonts();
 }
 

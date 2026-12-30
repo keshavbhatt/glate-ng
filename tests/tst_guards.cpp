@@ -22,9 +22,11 @@
 #include "systemtraymanager.h"
 #include "test_catalog.h"
 #include "theme.h"
+#include "utils.h"
 #include "voices.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDir>
 #include <QLabel>
@@ -778,6 +780,130 @@ private Q_SLOTS:
         QCOMPARE(history->records().at(2).src2, third.src2);
         QVERIFY(history->clear());
         QVERIFY(history->records().isEmpty());
+    }
+
+    // Removed is gone from the disk, lines included; Undo brings them back.
+    void nothingIsLeftOfWhatWasRemoved()
+    {
+        QObject keep;
+        const QDir cache(utils::returnPath(QStringLiteral("cache")));
+        const auto put = [&cache](const QString& id) {
+            QFile file(cache.filePath(id + QStringLiteral(".glate")));
+            return file.open(QIODevice::WriteOnly) && file.write("[]") == 2;
+        };
+        const auto has = [&cache](const QString& id) { return cache.exists(id + QStringLiteral(".glate")); };
+        History* history = fill(&keep, 3);
+        QVERIFY(put(QStringLiteral("r0")) && put(QStringLiteral("r1")) && put(QStringLiteral("old")));
+        const auto taken = history->take(QStringLiteral("r1"));
+        QVERIFY(taken.has_value());
+        QVERIFY(!has(QStringLiteral("r1")));
+        history->restore(*taken);
+        QVERIFY(has(QStringLiteral("r1")));
+        const History next; // the next start
+        QVERIFY(!has(QStringLiteral("old")));
+        QVERIFY(has(QStringLiteral("r0")));
+        QVERIFY(history->clear());
+        QVERIFY(cache.entryList({QStringLiteral("*.glate")}).isEmpty());
+    }
+
+    void longTextsAreCutForReading()
+    {
+        QVERIFY(utils::splitText(QString(), 10).isEmpty());
+        const QString exact(1400, u'a');
+        QCOMPARE(utils::splitText(exact, 1400), QStringList{exact}); // it never ended here
+        QCOMPARE(utils::splitText(QStringLiteral("One two. Three four"), 12),
+                 (QStringList{QStringLiteral("One two."), QStringLiteral("Three four")}));
+        const QString japanese(3000, QChar(0x3042));
+        const QStringList parts = utils::splitText(japanese, 1400);
+        QCOMPARE(parts.size(), 3);
+        QCOMPARE(parts.join(QString()), japanese);
+        QCOMPARE(utils::splitText(QStringLiteral("aaa\U0001F600b"), 4).first(), QStringLiteral("aaa"));
+    }
+
+    // Every language of the list has a plain code, and every voice is for one of them.
+    void languagesHaveCodes()
+    {
+        QStringList codes;
+        QFile file(QStringLiteral(":/resources/lang.glate"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        while (!file.atEnd()) {
+            const QString code =
+                QString::fromUtf8(file.readLine()).section(QStringLiteral("<=>"), 1).trimmed();
+            QVERIFY2(!code.isEmpty() && !code.contains(u' '), qPrintable(code));
+            codes << code;
+        }
+        for (const QString& code : glate::voices::languages()) {
+            QVERIFY2(codes.contains(code), qPrintable(code));
+        }
+    }
+
+    void theTextsKeepTheirSizeAndCanBeTakenBack()
+    {
+        m_window = std::make_unique<MainWindow>();
+        m_window->resize(1024, 640);
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        closeSheets();
+        const auto* view = m_window->findChild<MainView*>();
+
+        const qreal size = view->src1->document()->defaultFont().pointSizeF();
+        QVERIFY(size > tk::ui::font(tk::ui::Role::Body).pointSizeF());
+        QSettings().setValue(QStringLiteral("theme/mode"), QStringLiteral("dark"));
+        glate::applyTheme(*qApp);
+        QTest::qWait(50);
+        QCOMPARE(view->src1->document()->defaultFont().pointSizeF(), size);
+        QCOMPARE(view->src1->font().pointSizeF(), size);
+        QSettings().remove(QStringLiteral("theme/mode"));
+        glate::applyTheme(*qApp);
+
+        view->src1->setFocus();
+        QTest::keyClicks(view->src1, QStringLiteral("typed by hand"));
+        view->clear->click();
+        QVERIFY(view->src1->toPlainText().isEmpty());
+        view->src1->undo();
+        QCOMPARE(view->src1->toPlainText(), QStringLiteral("typed by hand"));
+        QApplication::clipboard()->setText(QString(6000, u'x'));
+        view->paste->click();
+        QCOMPARE(view->src1->toPlainText().size(), 5000);
+        view->src1->undo();
+        QCOMPARE(view->src1->toPlainText(), QStringLiteral("typed by hand"));
+
+        // A message above the tools leaves every one of them to the pointer.
+        tk::ui::showToast(m_window.get(),
+                          QStringLiteral("A message that is long enough to reach over both sides"));
+        QTest::qWait(50);
+        for (const QWidget* tool :
+             {static_cast<QWidget*>(view->translate), static_cast<QWidget*>(view->copy)}) {
+            if (tool->isVisible()) {
+                QCOMPARE(m_window->childAt(tool->mapTo(m_window.get(), tool->rect().center())), tool);
+            }
+        }
+
+        view->src1->selectAll();
+        QVERIFY(view->play1->toolTip().contains(QStringLiteral("selection")));
+        m_window.reset();
+    }
+
+    // "Auto Detected" in the history is no language: the box goes back to Auto Detect.
+    void anOldEntryOpensAsItWas()
+    {
+        QObject keep;
+        History* store = fill(&keep, 1);
+        HistoryRecord record = store->records().first();
+        record.from = QStringLiteral("Auto Detected");
+        record.to = QStringLiteral("Afrikaans");
+        store->restore(record);
+        m_window = std::make_unique<MainWindow>();
+        m_window->show();
+        closeSheets();
+        const auto* view = m_window->findChild<MainView*>();
+        view->lang1->setCurrentIndex(5);
+        m_window->findChild<History*>()->openRecord(record.id);
+        QCOMPARE(view->lang1->currentIndex(), 0);
+        QCOMPARE(view->lang2->currentText(), QStringLiteral("Afrikaans"));
+        QCOMPARE(view->src1->toPlainText(), record.src1);
+        store->clear();
+        m_window.reset();
     }
 
     void ffmpegGetsOneChain()
