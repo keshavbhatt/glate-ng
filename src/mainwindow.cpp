@@ -331,6 +331,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
   QMetaObject::connectSlotsByName(this);
   on_src1_textChanged();
   on_src2_textChanged();
+  // The last translation is back in the window. Whoever left on Auto Detect is on it again, with
+  // the language that was found.
+  if (m_settings.value("lang1", 0).toInt() == 0 && ui->lang1->currentIndex() != 0) {
+    ui->lang1->setCurrentIndex(0);
+    setDetected(m_shown.from);
+  }
+  updateSwap();
   initShell();
   // What's new reads "firstRun" to tell an update from a new install.
   m_shell->showWhatsNewIfUpdated();

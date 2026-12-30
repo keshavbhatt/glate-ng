@@ -984,6 +984,29 @@ private Q_SLOTS:
         m_window.reset();
     }
 
+    // After a restart Auto Detect is still chosen, and the two can be swapped at once.
+    void aRestartKeepsAutoDetect()
+    {
+        QObject keep;
+        History* store = fill(&keep, 1);
+        const HistoryRecord record = store->records().first();
+        for (const int chosen : {0, 1}) {
+            QSettings settings;
+            settings.setValue(QStringLiteral("lastTranslation"), record.id);
+            settings.setValue(QStringLiteral("lang1"), chosen);
+            m_window = std::make_unique<MainWindow>();
+            const auto* view = m_window->findChild<MainView*>();
+            QCOMPARE(view->src1->toPlainText(), record.src1);
+            QCOMPARE(view->lang1->currentIndex() == 0, chosen == 0);
+            QVERIFY(view->lang1->currentText().startsWith(record.from));
+            QVERIFY(view->switch_lang->isEnabled());
+            m_window.reset();
+        }
+        QSettings().remove(QStringLiteral("lastTranslation"));
+        QSettings().setValue(QStringLiteral("lang1"), 0);
+        store->clear();
+    }
+
     void ffmpegGetsOneChain()
     {
         AudioOptions options;
