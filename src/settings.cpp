@@ -313,10 +313,12 @@ void Settings::fillKeys() {
     break;
   }
   case GlobalShortcut::State::Unavailable: {
+    const QString image = qEnvironmentVariable("APPIMAGE");
     const QString command =
         qEnvironmentVariableIsSet("FLATPAK_ID")
             ? QStringLiteral("flatpak run com.ktechpit.glate --quick-translate")
-            : QStringLiteral("glate --quick-translate");
+        : !image.isEmpty() ? QStringLiteral("\"%1\" --quick-translate").arg(image)
+                           : QStringLiteral("glate --quick-translate");
     column->addWidget(settingRow(keys,
                                  tr("This desktop does not let apps add shortcuts. Add one in its "
                                     "keyboard settings that runs this command:"),

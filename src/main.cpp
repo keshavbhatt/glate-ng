@@ -20,10 +20,18 @@
 
 #include <WindowChrome.h>
 
+#include <cstdio>
+
 // Unique name for the local socket used as a single-instance lock.
 static constexpr auto kInstanceKey = "com.ktechpit.glate.SingleInstance";
 
 int main(int argc, char *argv[]) {
+  // Answered before anything starts, for packagers and scripts.
+  if (argc > 1 && qstrcmp(argv[1], "--version") == 0) {
+    std::fputs("Glate " GLATE_APP_VERSION "\n", stdout);
+    return 0;
+  }
+
   // First, so every message from here on reaches the log (modules/AppShell).
   glate::shell::LogSink::install();
 
