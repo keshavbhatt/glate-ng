@@ -116,13 +116,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
   ui->lang1->addItem("Auto Detect");
   ui->lang1->addItems(m_langName);
   ui->lang2->addItems(m_langName);
-  for (int i = 0; i < ui->lang1->count(); i++)
-    ui->lang1->setItemIcon(i, tk::ui::icons::themed(i == 0 ? QStringLiteral("wand")
-                                                           : QStringLiteral("languages")));
-  for (int i = 0; i < ui->lang2->count(); i++)
-    ui->lang2->setItemIcon(i, tk::ui::icons::themed(QStringLiteral("languages")));
+  ui->setLanguageIcons();
 
-  // load settings
   ui->lang1->setCurrentIndex(m_settings.value("lang1", 0).toInt());
   ui->lang2->setCurrentIndex(m_settings.value("lang2", 20).toInt());
 
@@ -677,10 +672,10 @@ void MainWindow::showSpeechError(const QString &detail) {
                });
 }
 
-// The arrow turns into a ring, and cannot be pressed again, while a translation is on its way.
+// A ring turns in Translate, which cannot be pressed again, while a translation is on its way.
 void MainWindow::setWorking(bool working) {
   m_working = working;
-  ui->translate->setWorking(working);
+  tk::ui::setBusy(ui->translate, working ? tr("Translate") : QString());
   if (!working)
     ui->setResultOld(false);
   updateTranslateToolTip();
@@ -925,7 +920,7 @@ void MainWindow::on_src1_textChanged() {
                  [this, rest] { ui->src1->setPlainText(rest); });
   }
   const bool any = !text.trimmed().isEmpty();
-  ui->counter->setText(tr("%L1 / %L2").arg(text.size()).arg(kLongestText));
+  ui->setCount(text.size(), kLongestText);
   ui->play1->setEnabled(any);
   ui->clear->setEnabled(!text.isEmpty() || !ui->src2->document()->isEmpty());
   if (!m_working)
@@ -934,8 +929,10 @@ void MainWindow::on_src1_textChanged() {
 
 void MainWindow::on_src2_textChanged() {
   const bool any = !ui->src2->document()->isEmpty();
-  for (QToolButton *tool : {ui->play2, ui->copy, ui->share})
+  for (QToolButton *tool : {ui->play2, ui->copy, ui->share}) {
     tool->setEnabled(any);
+    tool->setVisible(any);
+  }
   ui->lineByline->setEnabled(any);
   ui->clear->setEnabled(any || !ui->src1->document()->isEmpty());
 }
@@ -1478,7 +1475,7 @@ void MainWindow::buildMenus() {
   connect(ui->mark, &QAbstractButton::clicked, this, [this, modes, online, offline] {
     (ui->mark->mode() == ModeMark::Mode::Offline ? offline : online)->setChecked(true);
     tk::ui::setProMark(offline, LicenseService::instance()->showsProLabel());
-    modes->popup(ui->mark->mapToGlobal(QPoint(0, ui->mark->height() + tk::ui::gap::tight())));
+    tk::ui::popUnder(modes, ui->mark);
   });
 }
 

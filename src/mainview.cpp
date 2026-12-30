@@ -25,41 +25,16 @@ using namespace tk::ui;
 
 namespace {
 
-constexpr int kFoldBelow = 800;    // px at the base text size: the bar keeps its icons only
+constexpr int kFoldBelow = 900;    // px at the base text size: the bar keeps its icons only
 constexpr qreal kReadingSize = 1.2; // the two texts, on top of the app's text
 
-// The strip between the panes: it can be dragged, and carries Translate and Swap.
+// The gap between the panes: it can be dragged, and draws nothing.
 class Divider : public QSplitterHandle {
 public:
-  explicit Divider(QSplitter *parent) : QSplitterHandle(Qt::Horizontal, parent) {
-  }
-  void carry(QToolButton *translate, QToolButton *swap) {
-    m_translate = translate;
-    m_swap = swap;
-    for (QToolButton *button : {translate, swap}) {
-      button->setParent(this);
-      button->setCursor(Qt::ArrowCursor);
-    }
-    place();
-  }
+  explicit Divider(QSplitter *parent) : QSplitterHandle(Qt::Horizontal, parent) {}
 
 protected:
-  void resizeEvent(QResizeEvent *event) override {
-    QSplitterHandle::resizeEvent(event);
-    place();
-  }
   void paintEvent(QPaintEvent *) override {}
-
-private:
-  void place() {
-    if (m_translate == nullptr)
-      return;
-    m_translate->move((width() - m_translate->width()) / 2,
-                      (height() - m_translate->height()) / 2);
-    m_swap->move((width() - m_swap->width()) / 2, height() - m_swap->height() - gap::items());
-  }
-  QToolButton *m_translate = nullptr;
-  QToolButton *m_swap = nullptr;
 };
 
 class PaneSplitter : public QSplitter {
@@ -91,7 +66,7 @@ public:
 
 protected:
   void paintEvent(QPaintEvent *event) override {
-    QPainter(this).fillRect(event->rect(), tokens().bar);
+    QPainter(this).fillRect(event->rect(), tokens().bg);
   }
 };
 
@@ -113,22 +88,17 @@ QComboBox *languageBox(const QString &name, QWidget *parent) {
   fitToPanel(box);
   box->setAccessibleName(name);
   box->setMaxVisibleItems(14);
-  box->setMinimumWidth(scaled(110));
-  box->setMaximumWidth(scaled(210));
-  box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
   return box;
 }
 
+// The tools of a text, at the foot of its pane. The row keeps its height while they are hidden.
 QWidget *footOf(QWidget *pane, QHBoxLayout **row) {
   auto *foot = new QWidget(pane);
-  auto *column = new QVBoxLayout(foot);
-  column->setContentsMargins(0, 0, 0, 0);
-  column->setSpacing(0);
-  column->addWidget(hairline(foot));
-  *row = new QHBoxLayout;
-  (*row)->setContentsMargins(gap::items(), gap::items(), gap::items(), gap::items());
+  *row = new QHBoxLayout(foot);
+  (*row)->setContentsMargins(gap::items(), gap::related(), gap::items(), gap::related());
   (*row)->setSpacing(gap::small());
-  column->addLayout(*row);
+  (*row)->addStrut(size::control());
   return foot;
 }
 
@@ -162,12 +132,23 @@ void ModeMark::setMode(Mode mode) {
     about = tr("The last translation could not reach Google.");
     break;
   }
-  setToolTip(tr("%1 Click to change.").arg(about));
+  setAccessibleName(text());
+  const QString tip = tr("%1 Click to change.").arg(about);
+  setToolTip(m_folded ? tr("%1. %2").arg(text(), tip) : tip);
   updateGeometry();
   update();
 }
 
+void ModeMark::setFolded(bool folded) {
+  if (folded == m_folded)
+    return;
+  m_folded = folded;
+  setMode(m_mode);
+}
+
 QSize ModeMark::sizeHint() const {
+  if (m_folded)
+    return {scaled(40), size::controlSmall()};
   QFont strong = font();
   strong.setWeight(QFont::DemiBold);
   const int words = QFontMetrics(strong).horizontalAdvance(text());
@@ -201,6 +182,10 @@ void ModeMark::paintEvent(QPaintEvent *) {
     const int at = layoutDirection() == Qt::RightToLeft ? width() - x - side : x;
     painter.drawPixmap(at, top, icons::pixmap(name, colour, side, devicePixelRatioF()));
   };
+  if (m_folded) {
+    draw(kIcons[int(m_mode)], colours[int(m_mode)], (width() - side) / 2);
+    return;
+  }
   draw(kIcons[int(m_mode)], colours[int(m_mode)], pad::control());
   draw(QStringLiteral("chevron-down"), look.muted, width() - pad::control() - side);
 
@@ -209,54 +194,6 @@ void ModeMark::paintEvent(QPaintEvent *) {
   painter.setFont(strong);
   painter.setPen(look.text);
   painter.drawText(rect(), Qt::AlignCenter, text());
-}
-
-// ── Translate ───────────────────────────────────────────────────────────────
-
-GoButton::GoButton(QWidget *parent) : QToolButton(parent), m_ring(new BusyRing(false, this)) {
-  setAttribute(Qt::WA_Hover);
-  setFocusPolicy(Qt::StrongFocus);
-  m_ring->setTone(Tone::White);
-  m_ring->setAttribute(Qt::WA_TransparentForMouseEvents);
-  m_ring->hide();
-  connect(notifier(), &StyleNotifier::changed, this, qOverload<>(&QWidget::update));
-}
-
-void GoButton::setWorking(bool working) {
-  m_ring->setVisible(working);
-  setAttribute(Qt::WA_TransparentForMouseEvents, working);
-  update();
-}
-
-void GoButton::resizeEvent(QResizeEvent *event) {
-  QToolButton::resizeEvent(event);
-  const QSize ring = m_ring->sizeHint();
-  m_ring->setGeometry(QRect(QPoint((width() - ring.width()) / 2, (height() - ring.height()) / 2), ring));
-}
-
-void GoButton::paintEvent(QPaintEvent *) {
-  const Tokens &look = tokens();
-  const bool working = !m_ring->isHidden();
-  const bool live = isEnabled() || working;
-  QPainter painter(this);
-  painter.setRenderHint(QPainter::Antialiasing);
-  painter.setPen(Qt::NoPen);
-  painter.setBrush(!live ? look.fill
-                   : isDown() ? look.accentPressed
-                   : underMouse() && !working ? look.accentHover
-                                              : look.accentStrong);
-  painter.drawEllipse(rect());
-  if (!working) {
-    const int side = size::iconMedium();
-    painter.drawPixmap((width() - side) / 2, (height() - side) / 2,
-                       icons::pixmap(QStringLiteral("arrow-right"), live ? look.accentText : look.faint,
-                                     side, devicePixelRatioF()));
-  }
-  if (showsFocusRing(this)) {
-    painter.setPen(QPen(look.accentText, 2));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawEllipse(QRectF(rect()).adjusted(3, 3, -3, -3));
-  }
 }
 
 // ── The view ────────────────────────────────────────────────────────────────
@@ -269,12 +206,12 @@ MainView::MainView(QWidget *parent) : QWidget(parent) {
 
   m_noteRow = new QWidget(this);
   auto *noteLayout = new QVBoxLayout(m_noteRow);
-  noteLayout->setContentsMargins(gap::groups(), gap::items(), gap::groups(), 0);
+  noteLayout->setContentsMargins(gap::related(), 0, gap::related(), gap::related());
   m_noteRow->hide();
   m_column->addWidget(m_noteRow);
 
   auto *body = new QHBoxLayout;
-  body->setContentsMargins(gap::groups(), gap::items(), gap::groups(), gap::groups());
+  body->setContentsMargins(gap::related(), 0, gap::related(), gap::related());
   m_splitter = new PaneSplitter(Qt::Horizontal, this);
   m_splitter->setChildrenCollapsible(false);
   m_splitter->addWidget(buildSource());
@@ -285,69 +222,72 @@ MainView::MainView(QWidget *parent) : QWidget(parent) {
   body->addWidget(m_splitter);
   m_column->addLayout(body, 1);
 
-  translate = new GoButton(this);
-  translate->setAccessibleName(tr("Translate"));
-  translate->setObjectName(QStringLiteral("translate"));
-  switch_lang = iconButton(QStringLiteral("arrow-left-right"), tr("Swap the languages"),
-                           QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_X), Kind::Flat,
-                           Size::Default, this);
-  switch_lang->setObjectName(QStringLiteral("switch_lang"));
   connect(notifier(), &StyleNotifier::scaleChanged, this, &MainView::applyFonts,
           Qt::QueuedConnection);
   applyFonts();
-  static_cast<Divider *>(m_splitter->handle(1))->carry(translate, switch_lang);
 }
 
 QWidget *MainView::buildBar() {
   auto *bar = new TopBar(this);
   auto *grid = new QGridLayout(bar);
-  grid->setContentsMargins(gap::groups(), gap::items(), gap::items(), gap::items());
-  grid->setHorizontalSpacing(gap::items());
+  grid->setContentsMargins(scaled(14), gap::related(), scaled(14), gap::related());
+  grid->setHorizontalSpacing(gap::related());
 
-  m_left = new QWidget(bar);
-  auto *left = new QHBoxLayout(m_left);
+  auto *views = new QWidget(bar);
+  auto *left = new QHBoxLayout(views);
   left->setContentsMargins(0, 0, 0, 0);
-  left->setSpacing(gap::items());
-  auto *tile = new IconTile(QString(), 28, false, m_left);
-  tile->setPicture(QIcon(QStringLiteral(":/icons/app/icon-128.png")));
-  tile->setToolTip(QStringLiteral("Glate"));
-  m_name = label(QStringLiteral("Glate"), Role::Heading, Tone::Text, m_left);
-  left->addWidget(tile);
-  left->addWidget(m_name);
-  left->addStretch(1);
-
-  mark = new ModeMark(bar);
-  mark->setObjectName(QStringLiteral("modeMark"));
-
-  m_right = new QWidget(bar);
-  auto *right = new QHBoxLayout(m_right);
-  right->setContentsMargins(0, 0, 0, 0);
-  right->setSpacing(gap::small());
-  right->addStretch(1);
-  const auto worded = [this, right](const QString &icon, const QString &name,
+  left->setSpacing(gap::related());
+  const auto worded = [left, views](const QString &icon, const QString &name,
                                     const QKeySequence &key, const char *objectName) {
-    QPushButton *made = button(name, Kind::Flat, Size::Default, icon, m_right);
+    QPushButton *made = button(name, Kind::Flat, Size::Default, icon, views);
     made->setObjectName(QLatin1String(objectName));
     made->setToolTip(tipWithKey(name, key));
     made->setAccessibleName(name);
     made->setShortcut(key);
     made->setProperty("words", name);
-    right->addWidget(made);
+    left->addWidget(made);
     return made;
   };
-  lineByline = worded(QStringLiteral("line-by-line"), tr("Line by line"),
-                      QKeySequence(Qt::CTRL | Qt::Key_L), "lineByline");
   history = worded(QStringLiteral("history"), tr("History"), QKeySequence(Qt::CTRL | Qt::Key_H),
                    "history");
+  lineByline = worded(QStringLiteral("line-by-line"), tr("Line by line"),
+                      QKeySequence(Qt::CTRL | Qt::Key_L), "lineByline");
+  left->addStretch(1);
+
+  // The languages, with Swap over the gap between the two texts.
+  auto *pair = new QWidget(bar);
+  auto *middle = new QHBoxLayout(pair);
+  middle->setContentsMargins(0, 0, 0, 0);
+  middle->setSpacing(gap::related());
+  lang1 = languageBox(tr("Language of the text"), pair);
+  lang1->setObjectName(QStringLiteral("lang1"));
+  switch_lang = iconButton(QStringLiteral("arrow-left-right"), tr("Swap the languages"),
+                           QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_X), Kind::Flat,
+                           Size::Default, pair);
+  switch_lang->setObjectName(QStringLiteral("switch_lang"));
+  lang2 = languageBox(tr("Language of the translation"), pair);
+  lang2->setObjectName(QStringLiteral("lang2"));
+  middle->addWidget(lang1);
+  middle->addWidget(switch_lang);
+  middle->addWidget(lang2);
+
+  auto *end = new QWidget(bar);
+  auto *right = new QHBoxLayout(end);
+  right->setContentsMargins(0, 0, 0, 0);
+  right->setSpacing(gap::related());
+  right->addStretch(1);
+  mark = new ModeMark(end);
+  mark->setObjectName(QStringLiteral("modeMark"));
+  right->addWidget(mark);
   menu = iconButton(QStringLiteral("menu"), tr("Main menu"), QKeySequence(Qt::Key_F10), Kind::Flat,
-                    Size::Default, m_right);
+                    Size::Default, end);
   menu->setObjectName(QStringLiteral("menu"));
   right->addWidget(menu);
 
-  // Equal sides keep the mark in the middle.
-  grid->addWidget(m_left, 0, 0);
-  grid->addWidget(mark, 0, 1, Qt::AlignCenter);
-  grid->addWidget(m_right, 0, 2);
+  // Equal sides keep the languages in the middle.
+  grid->addWidget(views, 0, 0);
+  grid->addWidget(pair, 0, 1, Qt::AlignCenter);
+  grid->addWidget(end, 0, 2);
   grid->setColumnStretch(0, 1);
   grid->setColumnStretch(2, 1);
   return bar;
@@ -362,10 +302,10 @@ QWidget *MainView::buildSource() {
   src1->setObjectName(QStringLiteral("src1"));
   column->addWidget(src1, 1);
   QHBoxLayout *row = nullptr;
-  column->addWidget(footOf(pane, &row));
+  QWidget *foot = footOf(pane, &row);
+  keepToastsAbove(foot);
+  column->addWidget(foot);
 
-  lang1 = languageBox(tr("Language of the text"), pane);
-  lang1->setObjectName(QStringLiteral("lang1"));
   counter = new NumberLabel(QString(), Role::Small, pane);
   counter->setObjectName(QStringLiteral("counter"));
   setTone(counter, Tone::Muted);
@@ -379,11 +319,15 @@ QWidget *MainView::buildSource() {
   play1 = iconButton(QStringLiteral("volume-2"), tr("Read the text aloud"), {}, Kind::Flat,
                      Size::Default, pane);
   play1->setObjectName(QStringLiteral("play1"));
-  row->addWidget(lang1, 1);
-  row->addStretch(0);
-  row->addWidget(counter);
-  for (QToolButton *tool : {paste, clear, play1})
+  translate = button(tr("Translate"), Kind::Primary, Size::Default, {}, pane);
+  translate->setObjectName(QStringLiteral("translate"));
+  setBusyWords(translate, tr("Translate"));
+  for (QToolButton *tool : {play1, paste, clear})
     row->addWidget(tool);
+  row->addStretch(1);
+  row->addWidget(counter);
+  row->addSpacing(gap::related());
+  row->addWidget(translate);
   return pane;
 }
 
@@ -414,7 +358,7 @@ QWidget *MainView::buildResult() {
 
   m_captionRow = new QWidget(pane);
   auto *captionLayout = new QVBoxLayout(m_captionRow);
-  captionLayout->setContentsMargins(pad::panel(), 0, pad::panel(), gap::items());
+  captionLayout->setContentsMargins(pad::panel(), gap::related(), pad::panel(), gap::related());
   m_caption = statusLine(tk::ui::State::Note, QString(), {}, m_captionRow);
   m_caption->setIcon(QStringLiteral("laptop"));
   m_caption->setObjectName(QStringLiteral("offlineCaption"));
@@ -423,9 +367,8 @@ QWidget *MainView::buildResult() {
   column->addWidget(m_captionRow);
 
   QHBoxLayout *row = nullptr;
-  column->addWidget(footOf(pane, &row));
-  lang2 = languageBox(tr("Language of the translation"), pane);
-  lang2->setObjectName(QStringLiteral("lang2"));
+  m_resultFoot = footOf(pane, &row);
+  column->addWidget(m_resultFoot);
   copy = iconButton(QStringLiteral("copy"), tr("Copy the translation"),
                     QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C), Kind::Flat, Size::Default,
                     pane);
@@ -437,10 +380,9 @@ QWidget *MainView::buildResult() {
   play2 = iconButton(QStringLiteral("volume-2"), tr("Read the translation aloud"), {}, Kind::Flat,
                      Size::Default, pane);
   play2->setObjectName(QStringLiteral("play2"));
-  row->addWidget(lang2, 1);
-  row->addStretch(0);
-  for (QToolButton *tool : {copy, share, play2})
+  for (QToolButton *tool : {play2, copy, share})
     row->addWidget(tool);
+  row->addStretch(1);
   return pane;
 }
 
@@ -453,8 +395,7 @@ void MainView::applyFonts() {
     edit->document()->setDefaultFont(reading);
     edit->document()->setDocumentMargin(pad::panel());
   }
-  m_splitter->setHandleWidth(size::controlLarge() + gap::items() * 2);
-  translate->setFixedSize(size::controlLarge(), size::controlLarge());
+  m_splitter->setHandleWidth(gap::related());
   switch_lang->adjustSize();
   fold();
 }
@@ -467,9 +408,41 @@ void MainView::resizeEvent(QResizeEvent *event) {
 // In a narrow window the bar keeps the icons; their names stay in the tooltips.
 void MainView::fold() {
   const bool tight = width() / textScale() < kFoldBelow;
-  m_name->setVisible(!tight);
+  if (tight != m_tight) {
+    m_tight = tight;
+    setLanguageIcons();
+    showCount();
+  }
+  mark->setFolded(tight);
+  for (QComboBox *box : {lang1, lang2})
+    box->setFixedWidth(scaled(tight ? 170 : 190));
   for (QPushButton *button : {lineByline, history})
     button->setText(tight ? QString() : button->property("words").toString());
+}
+
+void MainView::setLanguageIcons() {
+  for (QComboBox *box : {lang1, lang2}) {
+    for (int i = 0; i < box->count(); i++) {
+      const bool detect = box == lang1 && i == 0;
+      box->setItemIcon(i, m_tight ? QIcon()
+                                  : icons::themed(detect ? QStringLiteral("wand")
+                                                         : QStringLiteral("languages")));
+    }
+  }
+}
+
+void MainView::setCount(qsizetype length, int longest) {
+  m_length = length;
+  m_longest = longest;
+  showCount();
+}
+
+void MainView::showCount() {
+  const QString full = tr("%L1 of %L2 characters").arg(m_length).arg(m_longest);
+  counter->setText(m_tight ? QStringLiteral("%L1").arg(m_length)
+                           : tr("%L1 / %L2").arg(m_length).arg(m_longest));
+  counter->setToolTip(full);
+  counter->setAccessibleName(full);
 }
 
 void MainView::showState(QWidget *state) {
@@ -479,10 +452,12 @@ void MainView::showState(QWidget *state) {
   m_stateLayout->addWidget(state, 1);
   state->show();
   m_stack->setCurrentIndex(1);
+  m_resultFoot->hide();
 }
 
 void MainView::clearState() {
   m_stack->setCurrentIndex(0);
+  m_resultFoot->show();
   if (m_state == nullptr)
     return;
   m_state->hide();
@@ -514,6 +489,12 @@ void MainView::showNote(tk::ui::State kind, const QString &text, const QString &
       clearNote();
       run();
     });
+  // The box is as tall as its words at the width it has; the module leaves that out.
+  if (auto *words = m_note->findChild<Paragraph *>()) {
+    QSizePolicy wraps = words->sizePolicy();
+    wraps.setHeightForWidth(true);
+    words->setSizePolicy(wraps);
+  }
   m_noteRow->layout()->addWidget(m_note);
   m_noteRow->show();
 }
@@ -553,9 +534,9 @@ QWidget *welcomeState(const std::function<void()> &tour, QWidget *parent) {
   grid->setColumnStretch(1, 1);
   const std::pair<QString, QString> tips[] = {
       {QStringLiteral("type"),
-       QApplication::translate("MainView", "Type or paste on the left, then press Shift+Enter or the arrow.")},
+       QApplication::translate("MainView", "Type or paste on the left, then press Shift+Enter or Translate.")},
       {QStringLiteral("arrow-left-right"),
-       QApplication::translate("MainView", "Pick both languages under the texts. The button between them swaps the two.")},
+       QApplication::translate("MainView", "Pick both languages above the texts. The button between them swaps the two.")},
       {QStringLiteral("laptop"),
        QApplication::translate("MainView", "Download a language in Settings to translate it without internet.")}};
   int row = 0;
@@ -564,8 +545,9 @@ QWidget *welcomeState(const std::function<void()> &tour, QWidget *parent) {
     auto *glyph = new Icon(icon, Tone::Accent, 16, steps);
     glyph->setLineOf(text);
     grid->addWidget(glyph, row, 0, Qt::AlignTop);
-    grid->addWidget(text, row, 1);
-    if (icon == QLatin1String("laptop"))
+    const bool pro = icon == QLatin1String("laptop");
+    grid->addWidget(text, row, 1, 1, pro ? 1 : 2);
+    if (pro)
       grid->addWidget(proMark(steps), row, 2, Qt::AlignTop);
     ++row;
   }

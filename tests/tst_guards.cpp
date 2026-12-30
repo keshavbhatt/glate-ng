@@ -39,6 +39,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextEdit>
+#include <QToolButton>
 
 #include <AppCatalog.h>
 #include <algorithm>
@@ -239,6 +240,28 @@ private:
         check(m_window.get(), QStringLiteral("main-note"));
         view->clearNote();
         view->setCaption({});
+        tk::ui::showToast(m_window.get(), QStringLiteral("Translation copied"));
+        check(m_window.get(), QStringLiteral("main-toast"));
+        for (const auto* toast : m_window->findChildren<tk::ui::Toast*>()) {
+            const QRect shown(toast->mapTo(m_window.get(), QPoint()), toast->size());
+            const QRect button(view->translate->mapTo(m_window.get(), QPoint()), view->translate->size());
+            if (toast->isVisible() && shown.bottom() >= button.top()) {
+                m_faults << QStringLiteral("%1: the toast covers the tools under the texts").arg(m_where);
+            }
+            for (auto* close : toast->findChildren<QToolButton*>()) {
+                close->click();
+            }
+        }
+        QTRY_VERIFY(m_window->findChildren<tk::ui::Toast*>().isEmpty());
+        const int idle = view->translate->width();
+        tk::ui::setBusy(view->translate, QStringLiteral("Translate"));
+        view->setResultOld(true);
+        check(m_window.get(), QStringLiteral("main-working"));
+        if (view->translate->width() != idle) {
+            m_faults << QStringLiteral("%1: Translate changes its width while it works").arg(m_where);
+        }
+        tk::ui::setBusy(view->translate, {});
+        view->setResultOld(false);
         auto* menu = m_window->findChild<QMenu*>(QStringLiteral("mainMenu"));
         QVERIFY(menu != nullptr);
         check(menu, QStringLiteral("menu-main"));

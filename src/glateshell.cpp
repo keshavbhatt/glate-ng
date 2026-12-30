@@ -272,7 +272,7 @@ void GlateShell::showBugReport(const QString& description)
         sheet->finish(true);
         showToast(m_window, toast);
     };
-    QPushButton* mail = button(tr("Send by email"), Kind::Default, Size::Default, u"send"_s);
+    QPushButton* mail = button(tr("Email it"), Kind::Default, Size::Default, u"send"_s);
     mail->setToolTip(tr("Opens your mail app with the report in it"));
     connect(mail, &QPushButton::clicked, sheet, [report, sent] {
         const BugReport written = report();

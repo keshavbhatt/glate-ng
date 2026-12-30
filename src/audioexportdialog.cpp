@@ -134,7 +134,7 @@ AudioExportDialog::AudioExportDialog(const QString &text, const QString &langCod
     render();
   });
   connect(m_speech, &TtsDownloader::failed, this, [this] {
-    fail(tr("The speech service did not answer. Check your connection and try again."));
+    fail(tr("The speech service did not answer."));
   });
   connect(m_ffmpeg, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
     if (m_stage == Stage::Rendering)

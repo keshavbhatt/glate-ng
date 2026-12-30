@@ -18,7 +18,6 @@ class QTextEdit;
 class QVBoxLayout;
 
 namespace tk::ui {
-class BusyRing;
 class EmptyState;
 class NoteBox;
 class StatusLine;
@@ -34,6 +33,8 @@ public:
   explicit ModeMark(QWidget *parent = nullptr);
   void setMode(Mode mode);
   [[nodiscard]] Mode mode() const { return m_mode; }
+  // The icon alone; the word moves to the tooltip.
+  void setFolded(bool folded);
   [[nodiscard]] QSize sizeHint() const override;
   [[nodiscard]] QSize minimumSizeHint() const override { return sizeHint(); }
 
@@ -42,27 +43,11 @@ protected:
 
 private:
   Mode m_mode = Mode::Online;
+  bool m_folded = false;
 };
 
-// Translate: the round button on the divider. A ring turns in it while a translation is on its way.
-class GoButton : public QToolButton {
-  Q_OBJECT
-
-public:
-  explicit GoButton(QWidget *parent = nullptr);
-  void setWorking(bool working);
-
-protected:
-  void paintEvent(QPaintEvent *event) override;
-  void resizeEvent(QResizeEvent *event) override;
-
-private:
-  tk::ui::BusyRing *m_ring;
-};
-
-// The main window's content (DOCS/mocks/main.html): the bar, the two panes with a bar of their
-// own, and between them the divider that carries Translate and Swap. It only shows; MainWindow
-// connects and fills it.
+// The main window's content (DOCS/mocks/main.html): the bar with the languages, and the two texts,
+// each a pane with its own tools at the foot. It only shows; MainWindow connects and fills it.
 class MainView : public QWidget {
   Q_OBJECT
 
@@ -70,23 +55,22 @@ public:
   explicit MainView(QWidget *parent = nullptr);
 
   // The bar
-  ModeMark *mark = nullptr;
-  QPushButton *lineByline = nullptr;
   QPushButton *history = nullptr;
+  QPushButton *lineByline = nullptr;
+  QComboBox *lang1 = nullptr;
+  QToolButton *switch_lang = nullptr;
+  QComboBox *lang2 = nullptr;
+  ModeMark *mark = nullptr;
   QToolButton *menu = nullptr;
   // The text
   QTextEdit *src1 = nullptr;
-  QComboBox *lang1 = nullptr;
   QLabel *counter = nullptr;
   QToolButton *paste = nullptr;
   QToolButton *clear = nullptr;
   QToolButton *play1 = nullptr;
-  // Between the two
-  GoButton *translate = nullptr;
-  QToolButton *switch_lang = nullptr;
+  QPushButton *translate = nullptr;
   // The translation
   QTextEdit *src2 = nullptr;
-  QComboBox *lang2 = nullptr;
   QToolButton *copy = nullptr;
   QToolButton *share = nullptr;
   QToolButton *play2 = nullptr;
@@ -94,6 +78,10 @@ public:
   // Shows `state` where the translation would be, until clearState(). Takes it over.
   void showState(QWidget *state);
   void clearState();
+  // The boxes carry icons where there is room: call this after filling them.
+  void setLanguageIcons();
+  // How long the text is, of how much fits in one translation.
+  void setCount(qsizetype length, int longest);
   [[nodiscard]] QWidget *state() const { return m_state; }
 
   // The line under a translation: where it was made. Empty hides it.
@@ -117,15 +105,17 @@ private:
   QWidget *buildSource();
   QWidget *buildResult();
   void fold();
+  void showCount();
   void applyFonts();
 
-  QLabel *m_name = nullptr;
-  QWidget *m_left = nullptr;
-  QWidget *m_right = nullptr;
   QVBoxLayout *m_column = nullptr;
   QSplitter *m_splitter = nullptr;
   QStackedWidget *m_stack = nullptr;
   QWidget *m_statePage = nullptr;
+  QWidget *m_resultFoot = nullptr;
+  qsizetype m_length = 0;
+  int m_longest = 0;
+  bool m_tight = false;
   QVBoxLayout *m_stateLayout = nullptr;
   QWidget *m_state = nullptr;
   QWidget *m_captionRow = nullptr;

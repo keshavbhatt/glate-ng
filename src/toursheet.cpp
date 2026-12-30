@@ -18,7 +18,7 @@ TourSheet::TourSheet(const GlobalShortcut *shortcut, bool typed, bool offline, Q
 
   QPushButton *example =
       addStep(rows, QStringLiteral("languages"), tr("Translate a text"),
-              tr("Type or paste it, then press the arrow or Shift+Enter. Glate finds the language "
+              tr("Type or paste it, then press Translate or Shift+Enter. Glate finds the language "
                  "by itself."),
               typed ? QString() : tr("Try an example"));
   if (example != nullptr) {
