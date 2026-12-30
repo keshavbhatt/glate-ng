@@ -4,8 +4,8 @@
 /* the toolbar: the sides never give way */
 .ds .k-win .k-toolbar .side { min-width: max-content; }
 .ds .gl-icon { width: calc(1px * var(--side) * var(--k)); height: calc(1px * var(--side) * var(--k)); display: block; flex: none; }
-.ds .gl-pill { display: inline-flex; align-items: center; gap: var(--gap-small); height: var(--h-small); padding: 0 var(--gap-items); border-radius: 999px; background: var(--fill); color: var(--text); font-size: var(--fs-small); font-weight: var(--w-strong); }
-.ds .gl-pill .k-ic { color: var(--success); }
+.ds .k-btn.gl-pill { height: var(--h-small); border-radius: 999px; font-size: var(--fs-small); font-weight: var(--w-strong); gap: calc(6px * var(--k)); }
+.ds .gl-pill .k-ic:first-child { color: var(--success); } .ds .gl-pill.on .k-ic:first-child { color: var(--accent); } .ds .gl-pill.bad .k-ic:first-child { color: var(--danger); }
 
 /* the two panes, each with its own bar; Translate stands between them */
 .ds .gl-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(40px * var(--k)) minmax(0, 1fr); gap: var(--gap-items); padding: var(--gap-groups); padding-top: var(--gap-items); }

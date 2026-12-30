@@ -255,3 +255,17 @@ library, offline translation is not offered and everything else works.
 **Consequences.** Glate itself needs only what Qt needs. The engine keeps its flags and its speed.
 Packages must carry the library; `tst_offline_translator` fails when a build with the engine does
 not find it.
+
+## ADR-014: CLD2 finds the language of a text offline (2026-12-30)
+
+**Context.** Offline, Auto Detect assumed the source language chosen last or asked for one. The
+owner asked for detection on the computer. Measured over 26 languages, with one sentence each:
+CLD2 finds 24, KDE's Sonnet 4 with this computer's spelling dictionaries and none without any.
+
+**Decision.** Approved by the owner on 2026-12-30: CLD2 (`CLD2Owners/cld2` at `84b58a5`,
+Apache-2.0), the small tables, about 1.7 MB, linked into Glate. Firefox uses it with the same
+translation models. When CLD2 is not sure, Glate asks for the language and never guesses; the
+language box names what was found. Neither the text nor the language found goes into the log.
+
+**Consequences.** CLD2 is no longer developed, so the pinned commit stays. The snap, Flatpak and
+AUR builds need its source, and `THIRD_PARTY.md` its row, with the code.

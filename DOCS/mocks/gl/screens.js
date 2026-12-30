@@ -19,10 +19,12 @@
   /* ---- the main window ---- */
   const EN = "The museum opens at nine.\nTickets are sold at the entrance.\n\nThe last guided tour starts at four in the afternoon and takes about an hour.";
   const FR = "Le musée ouvre à neuf heures.\nLes billets sont vendus à l'entrée.\n\nLa dernière visite guidée commence à seize heures et dure environ une heure.";
-  const PILL = `<span class="gl-pill" title="Offline mode is on: translations happen on this computer. Click to manage languages.">${I("laptop")}Offline</span>`;
+  /* where translations are made: online, offline, or online without a connection */
+  const pill = o => { const [cls, icon, word, tip] = o.offline ? ["", "laptop", "Offline", "Translations are made on this computer"] : o.nonet ? ["bad", "circle-alert", "No internet", "The last translation could not reach Google"] : ["on", "globe", "Online", "Translations are made by Google"];
+    return `<button type="button" class="k-btn gl-pill ${cls}${o.pillOpen ? " is-pressed" : ""}" title="${tip}. Click to change.">${I(icon)}<span>${word}</span>${I("chevron-down")}</button>`; };
   function bar(o) {
     const tight = W()[0] / scaleNow() < 800;
-    return `<div class="k-toolbar"><div class="side"><span class="k-mark" title="Glate">${APPICON(28)}${tight ? "" : '<span class="t-heading">Glate</span>'}</span></div>${o.offline ? PILL : ""}
+    return `<div class="k-toolbar"><div class="side"><span class="k-mark" title="Glate">${APPICON(28)}${tight ? "" : '<span class="t-heading">Glate</span>'}</span></div>${pill(o)}
       <div class="side end">${B(tight ? "" : "Line by line", { kind: "flat", icon: "line-by-line", tip: "Line by line", key: "Ctrl+L", state: o.text ? "" : "disabled" })}${B(tight ? "" : "History", { kind: "flat", icon: "history", tip: "History", key: "Ctrl+H" })}${B("", { kind: "flat", icon: "menu", tip: "Main menu", key: "F10", state: o.menuOpen ? "pressed" : "" })}</div></div>`;
   }
   const flat = (icon, tip, key, state) => B("", { kind: "flat", icon, tip, key, state });
@@ -50,7 +52,7 @@
   /* ---- menus ---- */
   const MENU = [{ t: "Settings", icon: "settings", key: "Ctrl+," }, { t: "Offline languages...", icon: "laptop" }, { t: "Account", icon: "user", key: "12 days left" }, "-",
     { t: "Welcome tour", icon: "sparkles" }, { t: "Keyboard shortcuts", icon: "keyboard", key: "F1" }, { t: "What's new", icon: "newspaper" }, { t: "Report a problem", icon: "bug" }, { t: "Open log folder", icon: "folder" }, { t: "Donate", icon: "heart" }, { t: "About Glate", icon: "info" }, { t: "More apps from Ktechpit", icon: "layout-grid" }, "-", { t: "Quit", icon: "power", key: "Ctrl+Q" }];
-  const pop = (under, html) => `<div class="gl-pop" data-under="${under}">${html}</div>`;
+  const pop = (under, html, lead) => `<div class="gl-pop" data-under="${under}"${lead ? " data-lead" : ""}>${html}</div>`;
 
   /* ---- history ---- */
   const H = [["The museum opens at nine. Tickets are sold at the entrance.", "Le musée ouvre à neuf heures. Les billets sont vendus à l'entrée.", "English to French", "Today, 14:32"],
@@ -166,11 +168,11 @@
   const SCREENS = {
     main: () => [["A translation", "", () => done()], ["The first start", "", () => main({ from: "Auto Detect", html: FIRST(), focus: 1 })], ["Empty, later", "The arrow waits for text.", () => main({ from: "Auto Detect" })], ["Translating", "The last translation stays, paler, until the new one is there.", () => done({ working: 1, old: 1 })],
       ["Reading aloud", "", () => done({ reading: 2 })], ["Copied", "", () => done({ toast: d.toast("Translation copied") })], ["Text over the limit", "Today the end of the text is cut off without a word.", () => main({ text: EN, over: 5000, note: d.note("warn", "Glate translates 5,000 characters at a time. The last 214 were left out.", { action: "Put the rest in next" }) })]],
-    offline: () => [["Offline mode on", "", () => done({ offline: 1, caption: d.line("", "Translated on this computer", { icon: "laptop" }) })], ["Google refuses, the languages are here", "Translated on this computer without asking, as today.", () => done({ caption: d.line("", "Google is limiting requests, so this was translated on this computer", { icon: "laptop" }) })],
+    offline: () => [["Online", "", () => done()], ["The mark opens the choice", "", () => done({ pillOpen: 1, pop: pop(".gl-pill", d.menu([{ t: "Translate online", on: 1, key: "Google" }, { t: "Translate offline", icon: "laptop", pro: 1, key: "This computer" }, "-", { t: "Offline languages...", icon: "languages" }]), 1) })], ["Offline mode on", "", () => done({ offline: 1, caption: d.line("", "Translated on this computer", { icon: "laptop" }) })], ["Google refuses, the languages are here", "Translated on this computer without asking, as today.", () => done({ caption: d.line("", "Google is limiting requests, so this was translated on this computer", { icon: "laptop" }) })],
       ["A language is missing", "", () => main({ text: EN, offline: 1, to: "Japanese", sheet: needAsk() })], ["Auto Detect offline: the language is found", "The box under the text names it, so a wrong guess is seen and can be changed there.", () => done({ offline: 1, from: "English (detected)", caption: d.line("", "Translated on this computer", { icon: "laptop" }) })],
       ["Auto Detect offline: too short to be sure", "Glate asks instead of guessing. One press translates.", () => main({ text: "Taxi", offline: 1, from: "Auto Detect", html: d.empty({ icon: "languages", title: "Which language is this?", text: "The text is too short to tell. Choose one, or write a little more.", actions: ["English", "French", "German"].map(t => B(t)).join("") + B("Another...", { kind: "flat", tip: "Opens the list of languages under your text" }) }) })],
       ["Auto Detect offline: found, but not downloaded", "", () => main({ text: "Muzeum otwiera się o dziewiątej.\nBilety są sprzedawane przy wejściu.", offline: 1, from: "Polish (detected)", to: "English", sheet: needAsk("Polish", "This looks like Polish. Polish to English needs one download of 32 MB.") })]],
-    errors: () => [["Google limits requests", "", () => main({ text: EN, html: d.empty(Object.assign({ actions: B("Try again", { icon: "refresh-cw" }) + B("Translate offline", { icon: "laptop" }) }, LIMIT)) })], ["No internet", "", () => main({ text: EN, html: bad("No internet connection", "Glate could not reach the translation service. Your text is still here.", B("Try again", { icon: "refresh-cw" }) + B("Translate offline", { icon: "laptop" })) })],
+    errors: () => [["Google limits requests", "", () => main({ text: EN, html: d.empty(Object.assign({ actions: B("Try again", { icon: "refresh-cw" }) + B("Translate offline", { icon: "laptop" }) }, LIMIT)) })], ["No internet", "The mark at the top says so too, until a translation gets through.", () => main({ text: EN, nonet: 1, html: bad("No internet connection", "Glate could not reach the translation service. Your text is still here.", B("Try again", { icon: "refresh-cw" }) + B("Translate offline", { icon: "laptop" })) })],
       ["Something else", "Details opens the technical message, ready to copy.", () => main({ text: EN, html: bad("Could not translate", "The translation service returned nothing. Try again in a moment.", B("Try again", { icon: "refresh-cw" }) + B("Report a problem", { icon: "bug" }) + B("Details", { kind: "flat" })) })],
       ["A text cannot be read aloud", "The translation stays, so this is a line at the top.", () => done({ note: d.note("bad", "Could not read this aloud: the speech service did not answer.", { action: "Try again" }) })]],
     history: () => [["History", "", over(history())], ["Clear history asks first", "", over(clearAsk())], ["Searching, nothing found, empty", "", () => flow(["search", "none", "empty"].map(history)), 1]],
@@ -190,7 +192,7 @@
       if (!a) return;
       const box = p.offsetParent.getBoundingClientRect(), r = a.getBoundingClientRect();
       p.style.top = (r.bottom - box.top + 2) + "px";
-      p.style.right = (box.right - r.right) + "px";
+      if ("lead" in p.dataset) p.style.left = (r.left - box.left) + "px"; else p.style.right = (box.right - r.right) + "px";
     });
   }
 

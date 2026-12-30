@@ -15,8 +15,10 @@ PAGES = [
         "Line by line and History have words beside their icons. Help, Settings, Account and About move into one main menu, as in Omnidict.",
         "New: while a text is translated the last one stays, paler, and the arrow shows a ring. Copy says it copied.",
         ASK + "a text over 5,000 characters is cut off silently today. Here a line says how much was left out, with a button that puts the rest in next."]),
-    ("offline", "main-offline.html", "Offline translation", "Offline mode, the switch on 429, a missing language, finding the language", [
-        "The Offline mark and the line under a result stay as approved.",
+    ("offline", "main-offline.html", "Online and offline", "The mark at the top, the switch on 429, a missing language, finding the language", [
+        "<b>Added 2026-12-30, at your word:</b> an Online mark in the same place as the Offline one, so the top always says where translations are made.",
+        ASK + "a click on the mark opens the choice, online or offline. Today a click on Offline opens the languages; that is now in the same menu.",
+        "The line under an offline result stays as approved.",
         "New: Translate online in the question about a missing language, for this one text.",
         "<b>Added 2026-12-30, at your word:</b> Auto Detect works offline (the last three screens). Today Glate assumes the language you chose last, or asks you to choose one.",
         "The language is found on this computer. When a text is too short to tell, Glate asks and never guesses."]),
