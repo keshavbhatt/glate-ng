@@ -45,11 +45,15 @@ PAGES = [
     ("account", "plans.html", "Account and Pro", "Trial, Free, Pro, what Pro adds, the questions", [
         "The shared Account sheet and wording. What Pro adds has two columns, Free and Pro; the trial is in Account.",
         "The trial stays 15 days, as now."]),
+    ("tour", "", "Welcome tour", "What Glate can do, on one sheet", [
+        "Today the tour is nine slides that turn by themselves, with pictures of the old window. Here it is one sheet with five things Glate does.",
+        ASK + "one sheet instead of slides. Each line has a button that goes to the place itself, and there are no pictures that grow old.",
+        "Your name, Donate and the other apps stay in About, as in every Ktechpit app."]),
     ("about", "about.html", "About, What's new, Report a problem, Shortcuts", "The sheets every Ktechpit app shares", [
         "The shared sheets. Credits and licences open from About.",
         "The notes in What's new are an example, not the final text for 4.7.0."]),
 ]
-APPROVED: dict[str, str] = {p[0]: "2026-12-30" for p in PAGES}  # only with the owner's word: "yes approved"
+APPROVED: dict[str, str] = {p[0]: "2026-12-30" for p in PAGES if p[0] != "tour"}  # only with the owner's word: "yes approved"
 
 
 def page(file: str, before: str, title: str, notes: list[str]) -> None:

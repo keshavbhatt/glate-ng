@@ -164,6 +164,18 @@
   const adds = () => d.sheet({ title: "What Pro adds", w: K(560), body: `<span>Glate stays free for online translation. Pro adds offline translation and the extras below, with one purchase.</span>` + d.table([{ t: "What you get" }, { t: "Free", r: 1 }, { t: "Pro", r: 1 }],
     [["Online translation, 100+ languages", yes, yes], ["Quick Translate from any app", yes, yes], ["History and line by line", yes, yes], ["Send by email, save as text", yes, yes], ["Read aloud", "6 a day", "Unlimited"], ["Offline translation", no, yes], ["Export as audio", no, yes], ["Create a link", no, yes]]), foot: { cancel: "Close", primary: "Choose a plan", icon: "external-link" } });
 
+  /* ---- the welcome tour ---- */
+  const tour = (o = {}) => {
+    const step = (icon, title, sub, act, pro) => d.row({ icon, title, sub, wrap: 1, badge: pro ? d.pro() : "", actions: act ? B(act, { size: "sm" }) : "" });
+    return d.sheet({ title: "What Glate can do", w: K(560), body: `<div class="k-list" style="margin:0 calc(-1 * var(--pad-row))">${[
+      step("languages", "Translate a text", "Type or paste it, then press the arrow or Shift+Enter. Glate finds the language by itself.", o.typed ? "" : "Try an example"),
+      step("keyboard", "Translate from any app", o.nokey ? "Select text anywhere, then press the keys you choose for it." : "Select text anywhere, then press Ctrl+Shift+Space.", o.nokey ? "Choose keys..." : "Change keys..."),
+      step("laptop", "Translate without internet", "Download a language once. The mark at the top switches between online and offline.", "Languages...", 1),
+      step("volume-2", "Listen to it", "The speaker under a text reads it aloud, in the voice you choose.", "Voices..."),
+      step("history", "Find it again", "History keeps your translations. Line by line shows them side by side.", ""),
+    ].join("")}</div>`, foot: { primary: "Start translating" } });
+  };
+
   /* ---- the pages: [title, why, draw, alone (no window around it)] ---- */
   const SCREENS = {
     main: () => [["A translation", "", () => done()], ["The first start", "", () => main({ from: "Auto Detect", html: FIRST(), focus: 1 })], ["Empty, later", "The arrow waits for text.", () => main({ from: "Auto Detect" })], ["Translating", "The last translation stays, paler, until the new one is there.", () => done({ working: 1, old: 1 })],
@@ -182,6 +194,7 @@
     settings: () => [["Translation", "", over(settings("Translation", translationPage({ on: 1, voices: 1 })))], ["Translation, as installed", "", over(settings("Translation", translationPage()))], ["Quick Translate", "", over(settings("Quick Translate", quickPage()))], ["Appearance", "", over(settings("Appearance", appearancePage()))], ["General", "", over(settings("General", generalPage()))],
       ["An older processor; no tray; the language changed", "", () => flow([settings("Translation", translationPage({ cpu: 1 })), settings("General", generalPage({ notray: 1 })), settings("General", generalPage({ restart: 1 }))]), 1], ["Quick Translate: keys taken, none chosen, none possible, off", "", () => flow(["taken", "nokey", "none", "off"].map(s => settings("Quick Translate", quickPage(s)))), 1]],
     menus: () => [["Main menu", "", () => done({ menuOpen: 1, pop: pop(".k-toolbar .side.end > .k-btn:last-child", d.menu(MENU)) })], ["The tray menu", "", () => d.menu([{ hd: "Glate" }, { t: "Open Glate", icon: "languages" }, { t: "Translate the selected text", icon: "keyboard", key: "Ctrl+Alt+T" }, "-", { t: "Settings", icon: "settings" }, "-", { t: "Quit Glate", icon: "power" }]), 1]],
+    tour: () => [["The tour", "Opens from the first start and from the main menu.", () => main({ from: "Auto Detect", sheet: tour() })], ["Without a key yet; a text is already there", "Try an example is left out when it would replace a text.", () => flow([tour({ nokey: 1, typed: 1 })]), 1]],
     account: () => [["Trial", "", over(account("trial"))], ["What Pro adds", "", over(adds())], ["Offline translation on Free", "", over(proAsk("Translate offline with Pro", "Pro translates on this computer, without internet, also while Google limits requests.", "Translate online"))], ["Free, Pro, and no internet", "", () => flow(["free", "forever", "failed"].map(account)), 1], ["The other questions", "", () => flow([proAsk("Export as audio with Pro", "Pro saves the text read aloud as an MP3, OGG or WAV file.", "Save as text"), proAsk("Read more aloud with Pro", "Free reads 6 texts a day, and today's 6 are used. Pro reads as many as you like.")]), 1]],
     about: () => [["About", "", over(about())], ["What's new", "", over(whatsNew())], ["Report a problem", "", over(report())], ["Keyboard shortcuts", "", over(d.shortcuts(SHORTCUTS, { w: K(480), h: `min(100%, ${K(560)})` }))], ["Credits and licences", "In place of About; Close returns to it.", () => flow([credits(0), credits(1)]), 1]],
   };
