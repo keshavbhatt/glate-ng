@@ -37,7 +37,7 @@ jobs:
         env:
           TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name || '') }}
         run: |
-          project=$(awk '/^project\(glate/ {on = 1} on && $1 == "VERSION" {print $2; exit}' CMakeLists.txt)
+          project=$(sed -nE 's/^project\(glate VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
           test -n "$project" || { echo "::error::no project(VERSION) in CMakeLists.txt"; exit 1; }
           if [ -n "$TAG" ] && [ "${TAG#v}" != "$project" ]; then
             echo "::error::tag $TAG does not match project(VERSION) $project"
