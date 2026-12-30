@@ -107,6 +107,7 @@ void TtsDownloader::downloadCurrentChunk() {
   emit progress(QString("Preparing audio... %1/%2")
                     .arg(m_currentIndex + 1)
                     .arg(m_chunks.size()));
+  emit partStarted(m_currentIndex + 1, int(m_chunks.size()));
 
   QUrl url("https://www.google.com/speech-api/v1/synthesize");
   QUrlQuery params;

@@ -1,48 +1,44 @@
 #ifndef LINEBYLINE_H
 #define LINEBYLINE_H
 
-#include <QClipboard>
-#include <QWidget>
+#include <tk/ui/overlays.h>
 
-namespace Ui {
-class LineByLine;
-}
+#include <QList>
+#include <QStringList>
 
-class LineByLine : public QWidget {
+class LineRow;
+
+// Line by line (DOCS/mocks/linebyline.html): each line of the text beside its translation. The
+// chosen line and the one under the pointer show Copy and Read.
+class LineByLine : public tk::ui::Sheet {
   Q_OBJECT
 
 public:
-  explicit LineByLine(QWidget *parent = nullptr,
-                      QClipboard *clipborad = nullptr);
-  ~LineByLine();
+  // `data`: a translation and its source for each line, as translationreply::sentences() gives.
+  LineByLine(const QList<QStringList> &data, const QString &from, const QString &to,
+             QWidget *parent = nullptr);
 
-public slots:
-  void setData(QList<QStringList> data, QString sLang, QString tLang,
-               QString tId);
-  void clearData();
-  QString getTId();
+  // The line asked for is being read, or not any more.
+  void setReading(bool reading);
+  [[nodiscard]] int lineCount() const { return int(m_rows.size()); }
 
 signals:
-  void readSourceRequested(const QString &text);
-  void readTranslationRequested(const QString &text);
+  void readRequested(const QString &translation);
+  void stopRequested();
 
-private slots:
-  void on_src1_currentRowChanged(int currentRow);
-
-  void on_src2_currentRowChanged(int currentRow);
-
-  void on_copySrc2_clicked();
-
-  void on_copySrc1_clicked();
-
-  void on_readSrc1_clicked();
-
-  void on_readSrc2_clicked();
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-  Ui::LineByLine *ui;
-  QString translationId;
-  QClipboard *clipborad = nullptr;
+  void select(int index);
+  void copyLine(int index);
+  void readLine(int index);
+  void copyAll();
+
+  QList<LineRow *> m_rows;
+  int m_current = 0;
+  int m_asked = -1;   // the line last asked for
+  int m_reading = -1; // the one being read
 };
 
 #endif // LINEBYLINE_H

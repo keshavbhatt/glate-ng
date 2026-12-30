@@ -1,88 +1,105 @@
 #pragma once
 
-#include <QDialog>
+#include <tk/ui/overlays.h>
+
 #include <QProcess>
-#include <QString>
 #include <QStringList>
+#include <QTemporaryDir>
 
 class QAudioOutput;
+class QComboBox;
+class QDoubleSpinBox;
 class QMediaPlayer;
+class TtsDownloader;
 
-namespace Ui { class AudioExportDialog; }
+namespace tk::ui {
+class Field;
+class LineSlider;
+class ProgressLine;
+class Switch;
+} // namespace tk::ui
 
-/**
- * @brief Minimal audio editor/exporter using ffmpeg.
- *
- * Allows users to export TTS audio in multiple formats (MP3, WAV, FLAC, etc.)
- * with control over bitrate, sample rate, channels, and volume.
- */
-class AudioExportDialog : public QDialog
-{
-    Q_OBJECT
+// What to make of the spoken text: the kind of file and what is done to the sound.
+struct AudioOptions {
+  QString codec = QStringLiteral("libmp3lame");
+  int bitrate = 192; // kbps; 0 for a format without one
+  int sampleRate = 44100;
+  double volume = 1.0;
+  double speed = 1.0; // 0.5 to 2
+  double fadeIn = 0.0;
+  double fadeOut = 0.0; // seconds
+  bool echo = false;
+  int echoDelay = 500; // ms
+  double echoDecay = 0.5;
+};
+
+// The arguments that make ffmpeg join `inputs`, apply `options` and write `output`.
+[[nodiscard]] QStringList ffmpegArguments(const QStringList &inputs, const AudioOptions &options,
+                                          const QString &output);
+
+// Export as audio (DOCS/mocks/share.html): the text read aloud, listened to first or written to
+// a file. Everything that shapes the sound is chosen before anything starts.
+class AudioExportDialog : public tk::ui::Sheet {
+  Q_OBJECT
+
 public:
-    explicit AudioExportDialog(QWidget *parent = nullptr);
-    ~AudioExportDialog() override;
-
-    /// Set the audio files to export (from TTS downloader).
-    void setAudioFiles(const QStringList &files);
-
-    /// Convenience: set display name for the export.
-    void setExportName(const QString &name);
-
-protected:
-    void closeEvent(QCloseEvent *event) override;
-
-private slots:
-    void onFormatChanged(int index);
-    void onExportClicked();
-    void onPreviewClicked();
-    void onExportFinished(int exitCode, QProcess::ExitStatus status);
-    void onPreviewRenderFinished(int exitCode, QProcess::ExitStatus status);
-    void onPreviewPlaybackStateChanged();
-    void onSpeedChanged(int value);
-    void onVolumeChanged(int value);
-    void onResetClicked();
+  AudioExportDialog(const QString &text, const QString &langCode, QWidget *parent = nullptr);
+  ~AudioExportDialog() override;
 
 private:
-    struct AudioFormat {
-        QString name;           // "MP3", "WAV", etc.
-        QString extension;      // "mp3", "wav", etc.
-        QString codecName;      // "libmp3lame", "pcm_s16le", etc.
-        bool supportsbitrate;   // false for lossless formats
-        bool supportsChannels;  // true for most, false for mono-only
-        int defaultBitrate;     // in kbps
-    };
+  enum class Stage { Idle, Speaking, Rendering, Done, Failed };
+  enum class Purpose { Listen, Export };
 
-    /// Build ffmpeg command from UI controls + input files.
-    QString buildFfmpegCommand(const QString &outputPath);
+  void buildChoices();
+  void buildSound();
+  void buildFoot();
+  void loadChoices();
+  void saveChoices() const;
+  [[nodiscard]] AudioOptions options() const;
+  void choicesChanged();
 
-    /// Populate format dropdown with available codecs.
-    void initializeFormats();
+  void listen();
+  void exportFile();
+  void start(Purpose purpose);
+  void render();
+  void rendered(bool ok);
+  void fail(const QString &why);
+  void stopWork();
+  void setStage(Stage stage, const QString &words = {});
+  [[nodiscard]] bool isWorking() const {
+    return m_stage == Stage::Speaking || m_stage == Stage::Rendering;
+  }
 
-    /// Load/save user preferences for format, bitrate, etc.
-    void loadSettings();
-    void saveSettings();
+  QString m_text;
+  QString m_langCode;
+  Stage m_stage = Stage::Idle;
+  Purpose m_purpose = Purpose::Export;
 
-    // Builds the filter_complex string + returns the final output label.
-    QString buildFilterComplex(QString &finalLabel) const;
+  QWidget *m_choices = nullptr;
+  QComboBox *m_voice = nullptr;
+  QComboBox *m_format = nullptr;
+  tk::ui::Field *m_bitrateField = nullptr;
+  QComboBox *m_bitrate = nullptr;
+  QComboBox *m_sampleRate = nullptr;
+  tk::ui::LineSlider *m_speed = nullptr;
+  tk::ui::LineSlider *m_volume = nullptr;
+  QDoubleSpinBox *m_fadeIn = nullptr;
+  QDoubleSpinBox *m_fadeOut = nullptr;
+  tk::ui::Switch *m_echo = nullptr;
+  QWidget *m_echoBox = nullptr;
+  tk::ui::LineSlider *m_echoDelay = nullptr;
+  tk::ui::LineSlider *m_echoDecay = nullptr;
 
-    // Full QStringList of ffmpeg arguments for a given output path and codec.
-    QStringList buildFfmpegArgs(const QString &outputPath,
-                                const QString &codecName,
-                                const QString &extension,
-                                bool  applyBitrate,
-                                int   bitrate) const;
+  QPushButton *m_listen = nullptr;
+  QPushButton *m_show = nullptr;
+  tk::ui::ProgressLine *m_progress = nullptr;
 
-    Ui::AudioExportDialog *ui;
-    QList<AudioFormat>     m_formats;
-    QStringList            m_audioFiles;
-    QString                m_exportName;
-    QString                m_lastExportPath;
-    QString                m_lastExportDir;
-
-    QProcess      *m_exportProcess  = nullptr;
-    QProcess      *m_previewProcess = nullptr;
-    QMediaPlayer  *m_previewPlayer  = nullptr;
-    QAudioOutput  *m_previewAudio   = nullptr;
-    QString        m_previewTempPath;
+  TtsDownloader *m_speech = nullptr;
+  QStringList m_parts; // the spoken text, in the voice `m_partsVoice`
+  int m_partsVoice = -1;
+  QProcess *m_ffmpeg = nullptr;
+  QTemporaryDir m_dir;
+  QString m_output;
+  QMediaPlayer *m_player = nullptr;
+  QAudioOutput *m_audio = nullptr;
 };

@@ -1,53 +1,56 @@
 #ifndef SHARE_H
 #define SHARE_H
 
-#include "audioexportdialog.h"
-#include "ttsdownloader.h"
+#include <tk/ui/overlays.h>
 
-#include <QDesktopServices>
-#include <QNetworkAccessManager>
-#include <QSettings>
-#include <QWidget>
+#include <QPointer>
+#include <QString>
 
-namespace Ui {
-class Share;
-}
+class QNetworkAccessManager;
+class QNetworkReply;
+class QPlainTextEdit;
 
-class Share : public QWidget {
+namespace tk::ui {
+class ListRow;
+} // namespace tk::ui
+
+// Share or export (DOCS/mocks/share.html): the text, which can be changed first, and the ways to
+// send or keep it. Each way says under its own name what came of it.
+class Share : public tk::ui::Sheet {
   Q_OBJECT
 
 public:
-  explicit Share(QWidget *parent = nullptr);
-  ~Share();
+  // `langCode`: the language of the text, for reading it aloud.
+  Share(const QString &text, const QString &langCode, QWidget *parent = nullptr);
+  ~Share() override;
 
-public slots:
-  void setTranslation(const QString &translation, const QString &uuid,
-                      const QString &langCode = QString());
-
-protected:
-  void closeEvent(QCloseEvent *event) override;
-
-private slots:
-  void on_text_clicked();
-  void on_email_clicked();
-  void on_pastebin_clicked();
-  void on_download_clicked();
-
-  static QString getFileNameFromString(const QString &string);
-  void showStatus(const QString &message);
-  void showStatusWithFile(const QString &message, const QString &filePath);
-  bool saveFile(const QString &filename);
+  // A file name from the first words of `text`, without its extension.
+  [[nodiscard]] static QString fileNameFor(const QString &text);
 
 private:
-  Ui::Share *ui;
-  QSettings settings;
-  QNetworkAccessManager *m_networkManager = nullptr;
-  TtsDownloader *m_ttsDownloader = nullptr;
-  AudioExportDialog *m_audioExportDialog = nullptr;
-  QString translationUUID;
-  QString translationLangCode;
-  QStringList m_downloadedAudioFiles;
-  QString m_lastExportedFilePath; ///< Set after a successful save; used for "Open file" links.
+  void sendMail();
+  void createLink();
+  void saveText();
+  void showLink();
+  void showSaved();
+  [[nodiscard]] QString text() const;
+  // Puts a fresh row in the place of `*slot`.
+  tk::ui::ListRow *renew(tk::ui::ListRow **slot, const QString &icon, const QString &title);
+
+  QPlainTextEdit *m_text;
+  QString m_langCode;
+  QWidget *m_rows;
+  tk::ui::ListRow *m_mail = nullptr;
+  tk::ui::ListRow *m_link = nullptr;
+  tk::ui::ListRow *m_audio = nullptr;
+  tk::ui::ListRow *m_file = nullptr;
+  QNetworkAccessManager *m_network;
+  QPointer<QNetworkReply> m_upload;
+  QString m_linkUrl;
+  bool m_linkPartial = false;
+  QString m_linkError;
+  QString m_savedPath;
+  QString m_saveError;
 };
 
 #endif // SHARE_H

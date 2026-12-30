@@ -11,6 +11,8 @@
 #include "licenseservice.h"
 #include "offlinemodelsdialog.h"
 #include "translationreply.h"
+#include "audioexportdialog.h"
+#include "historysheet.h"
 #include "mainview.h"
 #include "utils.h"
 
@@ -49,6 +51,8 @@
 namespace {
 // Google takes no more at a time.
 constexpr int kLongestText = 5000;
+// The "button" that reads a line of Line by line.
+constexpr auto kLineReading = "line";
 // First-run card: shown while both panes are empty, until this many translations.
 constexpr int kWelcomeTranslations = 3;
 // The source language chosen last, for offline mode with Auto Detect.
@@ -228,35 +232,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
 
   m_clipboard = QApplication::clipboard();
 
-  // init share
-  m_share = new Share(this);
-  m_share->setWindowTitle(QApplication::applicationName() +
-                          QStringLiteral(" | Share translation"));
-  m_share->setWindowFlag(Qt::Dialog);
-  m_share->setWindowModality(Qt::NonModal);
-
   // LicenseService is the single point that any class calls for Pro gating.
   // MainWindow connects its upgradeRequested() to the Account dialog here.
   connect(LicenseService::instance(), &LicenseService::upgradeRequested,
           this, [this]() {
               openAccount();
               m_accountDialog->highlightPurchaseButton();
-          });
-
-  m_lineByLine = new LineByLine(this, m_clipboard);
-  m_lineByLine->setWindowTitle(QApplication::applicationName() +
-                               " | LineByLine translation");
-  m_lineByLine->setWindowFlag(Qt::Dialog);
-  m_lineByLine->setWindowModality(Qt::NonModal);
-  connect(m_lineByLine, &LineByLine::readSourceRequested, this,
-          [this](const QString &text) {
-            toggleOrStartTts("line_read_src", getSourceLang(),
-                             getLangName(getSourceLang()), text);
-          });
-  connect(m_lineByLine, &LineByLine::readTranslationRequested, this,
-          [this](const QString &text) {
-            toggleOrStartTts("line_read_tr", getTransLang(),
-                             getLangName(getTransLang()), text);
           });
 
   // init settings
@@ -309,10 +290,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
 void MainWindow::init_history() {
   utils::returnPath("history");
   m_historyWidget = new History(this);
-  m_historyWidget->setWindowTitle(QApplication::applicationName() +
-                                  " | History");
-  m_historyWidget->setWindowFlag(Qt::Dialog);
-  m_historyWidget->setWindowModality(Qt::NonModal);
   connect(m_historyWidget, &History::setTranslationId, this,
           [=, this](QString transId) { this->m_translationId = transId; });
   connect(m_historyWidget, &History::historyItemMeta, this,
@@ -328,6 +305,9 @@ void MainWindow::init_history() {
               to = historyItemMeta.at(1);
               src1 = historyItemMeta.at(2);
               src2 = historyItemMeta.at(3);
+              stopTtsSession(true);
+              ui->clearState();
+              ui->clearNote();
               ui->src1->setPlainText(src1);
               ui->src2->setPlainText(src2);
               m_resultOffline = historyItemMeta.value(4) == QLatin1String("offline");
@@ -773,7 +753,6 @@ void MainWindow::on_clear_clicked() {
   }
   m_currentTranslationData.clear();
   m_translationId.clear();
-  m_lineByLine->clearData();
   m_offlineRequest = 0; // drop a result still on its way
   m_fallbackDetail.clear();
 }
@@ -853,6 +832,11 @@ QString MainWindow::activePlayButtonName() const {
 
 void MainWindow::setPlayButtonState(const QString &buttonName, Reading state,
                                     const QString &status) const {
+  if (buttonName == kLineReading) {
+    if (m_lineByLine != nullptr)
+      m_lineByLine->setReading(state != Reading::Idle);
+    return;
+  }
   const bool source = buttonName == "play1";
   if (!source && buttonName != "play2")
     return;
@@ -871,6 +855,7 @@ void MainWindow::setPlayButtonState(const QString &buttonName, Reading state,
 void MainWindow::resetPlayIcons() {
   setPlayButtonState("play1", Reading::Idle);
   setPlayButtonState("play2", Reading::Idle);
+  setPlayButtonState(kLineReading, Reading::Idle);
 }
 
 void MainWindow::stopTtsSession(bool stopPlayer) {
@@ -957,10 +942,6 @@ void MainWindow::toggleOrStartTts(const QString &buttonName,
     stopTtsSession(true);
   }
 
-  // Check free-tier daily TTS limit before doing any work.
-  if (!LicenseService::instance()->checkTtsAccess())
-    return;
-
   QString ttsLang;
   QString ttsCheckLang;
   QString voiceGender;
@@ -972,6 +953,10 @@ void MainWindow::toggleOrStartTts(const QString &buttonName,
                      .arg(displayLang));
     return;
   }
+
+  // Check free-tier daily TTS limit once the text can be read.
+  if (!LicenseService::instance()->checkTtsAccess())
+    return;
 
   m_lastReading = [this, buttonName, baseLang, displayLang, text] {
     toggleOrStartTts(buttonName, baseLang, displayLang, text);
@@ -1037,11 +1022,7 @@ void MainWindow::on_copy_clicked() {
 }
 
 void MainWindow::on_share_clicked() {
-  m_share->setTranslation(ui->src2->toPlainText(), m_translationId,
-                          getTransLang());
-  if (m_share->isVisible() == false) {
-    m_share->showNormal();
-  }
+  (new Share(ui->src2->toPlainText(), getTransLang()))->open(this);
 }
 
 void MainWindow::openSettings() const {
@@ -1050,11 +1031,9 @@ void MainWindow::openSettings() const {
   }
 }
 
-void MainWindow::on_history_clicked() const {
-  if (m_historyWidget->isVisible() == false) {
-    m_historyWidget->loadHistory();
-    m_historyWidget->showNormal();
-  }
+void MainWindow::on_history_clicked() {
+  m_historyWidget->loadHistory();
+  (new HistorySheet(m_historyWidget))->open(this);
 }
 
 void MainWindow::on_lineByline_clicked() {
@@ -1062,31 +1041,32 @@ void MainWindow::on_lineByline_clicked() {
     ui->showNote(tk::ui::State::Note, tr("Translate something first."));
     return;
   }
-  if (m_lineByLine->isVisible() == false) {
-    if (m_translationId != m_lineByLine->getTId()) {
-      m_lineByLine->clearData();
-      if (m_currentTranslationData.isEmpty() == false) {
-        m_lineByLine->setData(m_currentTranslationData,
-                              getLangName(getSourceLang()),
-                              getLangName(getTransLang()), m_translationId);
-      } else {
-        // load translation from cache;
-        QFile jsonFile(QDir(utils::returnPath("cache")).filePath(m_translationId + ".glate"));
-        if (!jsonFile.open(QFile::ReadOnly)) {
-          ui->showNote(tk::ui::State::Error, tr("This translation is no longer stored. Translate it again."));
-          return;
-        }
-
-        m_currentTranslationData =
-            translationreply::sentences(QString::fromUtf8(jsonFile.readAll()));
-        jsonFile.close();
-
-        m_lineByLine->setData(m_currentTranslationData, getLangName(getSourceLang()),
-                              getLangName(getTransLang()), m_translationId);
-      }
+  if (m_currentTranslationData.isEmpty()) {
+    // A translation opened from the history: its lines are in the cache.
+    QFile kept(QDir(utils::returnPath("cache")).filePath(m_translationId + ".glate"));
+    if (kept.open(QFile::ReadOnly))
+      m_currentTranslationData = translationreply::sentences(QString::fromUtf8(kept.readAll()));
+    if (m_currentTranslationData.isEmpty()) {
+      ui->showNote(tk::ui::State::Error,
+                   tr("This translation is no longer stored. Translate it again."));
+      return;
     }
-    m_lineByLine->showNormal();
   }
+  auto *sheet = new LineByLine(m_currentTranslationData, getLangName(getSourceLang()),
+                               getLangName(getTransLang()));
+  m_lineByLine = sheet;
+  connect(sheet, &LineByLine::readRequested, this, [this](const QString &text) {
+    stopTtsSession(true);
+    toggleOrStartTts(kLineReading, getTransLang(), getLangName(getTransLang()), text);
+    if (!m_ttsSessionActive && m_lineByLine != nullptr)
+      m_lineByLine->setReading(false); // refused: no voice, or the day's readings are used up
+  });
+  connect(sheet, &LineByLine::stopRequested, this, [this] { stopTtsSession(true); });
+  connect(sheet, &LineByLine::closed, this, [this] {
+    if (activePlayButtonName() == kLineReading)
+      stopTtsSession(true);
+  });
+  sheet->open(this);
 }
 
 // convert lang code to lang name.
@@ -1204,6 +1184,16 @@ void MainWindow::initOffline() {
   };
   connect(m_modelManager, &ModelManager::installed, this, modelsChanged);
   connect(m_modelManager, &ModelManager::removed, this, modelsChanged);
+  // Downloads go on while their sheet is closed; how they end is said here then.
+  connect(m_modelManager, &ModelManager::installed, this, [this] {
+    if (m_offlineDialog == nullptr && m_modelManager->activeDownload().isEmpty())
+      tk::ui::showToast(this, tr("Ready to translate offline"));
+  }, Qt::QueuedConnection);
+  connect(m_modelManager, &ModelManager::installFailed, this, [this] {
+    if (m_offlineDialog == nullptr)
+      tk::ui::showToast(this, tr("A language could not be downloaded"), tr("Show"),
+                        [this] { showOfflineLanguages(); }, tk::ui::State::Error);
+  });
 
   connect(m_offline, &OfflineTranslator::finished, this,
           [this](quint64 requestId, const QList<QStringList> &pairs) {
@@ -1380,8 +1370,20 @@ void MainWindow::askToDownload(const QStringList &codes, const QStringList &name
   auto *sheet = new tk::ui::Sheet(
       tr("Download %1 to translate offline?").arg(QLocale().createSeparatedList(names)));
   const QString pair = tr("%1 to %2").arg(getLangName(getSourceLang()), getLangName(getTransLang()));
+  qint64 bytes = 0;
+  if (const auto &catalog = m_modelManager->catalog()) {
+    for (const auto &entry : catalog->models) {
+      const bool wanted = codes.contains(glate::offline::toGlateCode(entry.from)) ||
+                          codes.contains(glate::offline::toGlateCode(entry.to));
+      if (wanted && !m_modelStore->find(entry.id()))
+        bytes += entry.totalSize();
+    }
+  }
   sheet->body()->addWidget(new tk::ui::Paragraph(
-      tr("%1 needs one download. After that the two work without internet.").arg(pair)));
+      bytes > 0 ? tr("%1 needs a download of %2 MB. After that the two work without internet.")
+                      .arg(pair)
+                      .arg(qRound(double(bytes) / 1e6))
+                : tr("%1 needs a download. After that the two work without internet.").arg(pair)));
   const tk::ui::FootButtons foot = sheet->setFoot(tr("Download"));
   tk::ui::setButtonIcon(foot.primary, QStringLiteral("download"));
   connect(foot.primary, &QPushButton::clicked, sheet, [this, sheet, codes] {
@@ -1400,20 +1402,13 @@ void MainWindow::askToDownload(const QStringList &codes, const QStringList &name
 }
 
 void MainWindow::showOfflineLanguages(const QStringList &downloadCodes) {
-  if (m_offlineDialog == nullptr) {
-    QHash<QString, QString> names;
-    for (int i = 0; i < m_langCode.size(); ++i)
-      names.insert(m_langCode.at(i).trimmed(), m_langName.value(i).trimmed());
-    m_offlineDialog =
-        new OfflineModelsDialog(m_modelManager, m_modelStore, names, this);
-  }
-  if (downloadCodes.isEmpty()) {
-    m_offlineDialog->show();
-    m_offlineDialog->raise();
-    m_offlineDialog->activateWindow();
-  } else {
+  QHash<QString, QString> names;
+  for (int i = 0; i < m_langCode.size(); ++i)
+    names.insert(m_langCode.at(i).trimmed(), m_langName.value(i).trimmed());
+  m_offlineDialog = new OfflineModelsDialog(m_modelManager, m_modelStore, names);
+  m_offlineDialog->open(this);
+  if (!downloadCodes.isEmpty())
     m_offlineDialog->downloadLanguages(downloadCodes);
-  }
 }
 
 void MainWindow::updateOfflineSummary() {
@@ -1581,7 +1576,7 @@ void MainWindow::updateWelcomeCard() {
 //   GLATE_DEBUG_LANGS=from:to          glate codes, "auto" allowed for from
 //   GLATE_DEBUG_TEXT=<text>            source text, translated once the window is up
 //   GLATE_DEBUG_OFFLINE=0|1            offline mode on or off for this run
-//   GLATE_DEBUG_OPEN=settings|history|linebyline|offline|share|about|account|
+//   GLATE_DEBUG_OPEN=settings|history|linebyline|offline|share|audio|about|account|
 //                    whatsnew|bugreport|shortcuts|credits|moreapps|helpmenu|
 //                    error|plans
 //   GLATE_DEBUG_GRAB=<png>[,<seconds>] saves the opened screen (or the main
@@ -1620,12 +1615,6 @@ void MainWindow::debugRun() {
   const QString open = qEnvironmentVariable("GLATE_DEBUG_OPEN");
   if (open == QStringLiteral("settings"))
     target = m_settingsWidget;
-  else if (open == QStringLiteral("history"))
-    target = m_historyWidget;
-  else if (open == QStringLiteral("linebyline"))
-    target = m_lineByLine;
-  else if (open == QStringLiteral("share"))
-    target = m_share;
   else if (open == QStringLiteral("account"))
     target = m_accountDialog;
   if (!open.isEmpty()) {
@@ -1639,6 +1628,8 @@ void MainWindow::debugRun() {
         on_lineByline_clicked();
       else if (open == QStringLiteral("share"))
         on_share_clicked();
+      else if (open == QStringLiteral("audio"))
+        (new AudioExportDialog(ui->src2->toPlainText(), getTransLang()))->open(this);
       else if (open == QStringLiteral("about")) {
         m_shell->showAbout();
       }
@@ -1677,9 +1668,7 @@ void MainWindow::debugRun() {
     const int delayMs = spec.size() > 1 ? spec.at(1).toInt() * 1000 : 6000;
     QTimer::singleShot(delayMs, this, [this, spec, open, target]() {
       QWidget *shot = target;
-      if (open == QStringLiteral("offline"))
-        shot = m_offlineDialog;
-      else if (open == QStringLiteral("plans"))
+      if (open == QStringLiteral("plans"))
         shot = QApplication::activeModalWidget();
       if (shot == nullptr)
         shot = this;

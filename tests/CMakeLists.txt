@@ -52,9 +52,10 @@ endif()
 glate_add_test(tst_offline_models_dialog tst_offline_models_dialog.cpp offline_translation GUI)
 target_sources(tst_offline_models_dialog PRIVATE
     "${PROJECT_SOURCE_DIR}/src/offlinemodelsdialog.cpp"
-    "${PROJECT_SOURCE_DIR}/src/offlinemodelsdialog.h")
+    "${PROJECT_SOURCE_DIR}/src/offlinemodelsdialog.h"
+    "${PROJECT_SOURCE_DIR}/src/listsheet.h")
 target_include_directories(tst_offline_models_dialog PRIVATE "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(tst_offline_models_dialog PRIVATE Qt6::Widgets)
+target_link_libraries(tst_offline_models_dialog PRIVATE app_shell ktechpit_style Qt6::Widgets)
 
 # The online request lives in the app (src/); the test runs it against a local server.
 glate_add_test(tst_request tst_request.cpp app_shell)

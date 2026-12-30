@@ -23,15 +23,15 @@ qt_add_executable(glate
     accountdialog.ui
     audioexportdialog.cpp
     audioexportdialog.h
-    audioexportdialog.ui
     licenseservice.cpp
     licenseservice.h
-    elidedlabel.cpp
-    elidedlabel.h
     glateshell.cpp
     glateshell.h
     history.cpp
     history.h
+    historysheet.cpp
+    historysheet.h
+    listsheet.h
     linebyline.cpp
     linebyline.h
     offlinemodelsdialog.cpp
@@ -61,10 +61,6 @@ qt_add_executable(glate
     utils.h
     GlateLicenseConfig.h
     ${PLATFORM_SOURCES}
-    history.ui
-    history_item.ui
-    linebyline.ui
-    sharewidget.ui
     slider.ui
     textoptionform.ui
     icons.qrc

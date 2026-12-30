@@ -6,9 +6,9 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QLabel>
 #include <QPushButton>
 #include <QSignalSpy>
-#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -16,8 +16,7 @@ using glate::offline::ModelManager;
 using glate::offline::ModelStore;
 using namespace glate::test;
 
-// Drives the languages dialog against a catalogue served from file:// URLs.
-// GLATE_TEST_GRAB=<file.png> saves a picture of the dialog for review.
+// Drives the languages sheet against a catalogue served from file:// URLs.
 class TestOfflineModelsDialog : public QObject
 {
     Q_OBJECT
@@ -62,14 +61,29 @@ private:
         return QUrl::fromLocalFile(catalog.fileName());
     }
 
-    static int rowOf(const QTableWidget* table, const QString& name)
+    static QPushButton* actionOf(const OfflineModelsDialog& sheet, const QString& code)
     {
-        for (int row = 0; row < table->rowCount(); ++row) {
-            if (table->item(row, 0)->text() == name) {
+        const auto* row = rowOf(sheet, code);
+        return row != nullptr ? row->findChild<QPushButton*>(QStringLiteral("action")) : nullptr;
+    }
+
+    // A replaced row stays until the event loop runs, hidden.
+    static tk::ui::ListRow* rowOf(const OfflineModelsDialog& sheet, const QString& code)
+    {
+        for (auto* row : sheet.findChildren<tk::ui::ListRow*>(QStringLiteral("language_") + code)) {
+            if (!row->isHidden()) {
                 return row;
             }
         }
-        return -1;
+        return nullptr;
+    }
+
+    static QHash<QString, QString> names()
+    {
+        return {
+            {QStringLiteral("de"), QStringLiteral("German")},
+            {QStringLiteral("fr"), QStringLiteral("French")},
+        };
     }
 
 private Q_SLOTS:
@@ -77,41 +91,64 @@ private Q_SLOTS:
     {
         ModelStore store(QDir(m_dir.path()).filePath(QStringLiteral("models")));
         ModelManager manager(&store, publish());
-        OfflineModelsDialog dialog(&manager, &store,
-                                   {
-                                       {QStringLiteral("de"), QStringLiteral("German")},
-                                       {QStringLiteral("fr"), QStringLiteral("French")},
-                                   });
-        dialog.show();
+        QWidget window;
+        window.resize(900, 640);
+        window.show();
+        auto* sheet = new OfflineModelsDialog(&manager, &store, names());
+        sheet->open(&window);
 
-        const auto* table = dialog.findChild<QTableWidget*>();
-        QVERIFY(table != nullptr);
-        QTRY_COMPARE(table->rowCount(), 2);
-        QCOMPARE(table->item(0, 0)->text(), QStringLiteral("French")); // sorted by name
-
-        const int german = rowOf(table, QStringLiteral("German"));
-        QCOMPARE(dialog.directionsFor(QStringLiteral("de")),
+        QTRY_VERIFY(rowOf(*sheet, QStringLiteral("de")) != nullptr);
+        QCOMPARE(rowOf(*sheet, QStringLiteral("de"))->title(), QStringLiteral("German"));
+        QCOMPARE(sheet->directionsFor(QStringLiteral("de")),
                  (QStringList{QStringLiteral("de-en"), QStringLiteral("en-de")}));
-        auto* button = qobject_cast<QPushButton*>(table->cellWidget(german, 3));
-        QVERIFY(button != nullptr);
-        QCOMPARE(button->text(), QStringLiteral("Download"));
+        QCOMPARE(actionOf(*sheet, QStringLiteral("de"))->text(), QStringLiteral("Download"));
 
         const QSignalSpy installed(&manager, &ModelManager::installed);
-        button->click();
+        actionOf(*sheet, QStringLiteral("de"))->click();
         QTRY_COMPARE(installed.size(), 2);
-        QTRY_COMPARE(table->item(german, 2)->text(), QStringLiteral("Downloaded"));
-        QCOMPARE(button->text(), QStringLiteral("Remove"));
+        QTRY_COMPARE(actionOf(*sheet, QStringLiteral("de"))->text(), QStringLiteral("Remove"));
+        QCOMPARE(actionOf(*sheet, QStringLiteral("fr"))->text(), QStringLiteral("Download"));
         QVERIFY(store.find(QStringLiteral("de-en")).has_value());
         QVERIFY(store.find(QStringLiteral("en-de")).has_value());
 
-        const QByteArray grab = qgetenv("GLATE_TEST_GRAB");
-        if (!grab.isEmpty()) {
-            dialog.grab().save(QString::fromLocal8Bit(grab));
-        }
-
-        button->click();
-        QTRY_COMPARE(button->text(), QStringLiteral("Download"));
+        actionOf(*sheet, QStringLiteral("de"))->click();
+        QTRY_COMPARE(actionOf(*sheet, QStringLiteral("de"))->text(), QStringLiteral("Download"));
         QVERIFY(!store.find(QStringLiteral("de-en")).has_value());
+    }
+
+    void aFailedDownloadOffersAnotherTry()
+    {
+        ModelStore store(QDir(m_dir.path()).filePath(QStringLiteral("models2")));
+        ModelManager manager(&store, publish());
+        QWidget window;
+        window.show();
+        auto* sheet = new OfflineModelsDialog(&manager, &store, names());
+        sheet->open(&window);
+        QTRY_VERIFY(rowOf(*sheet, QStringLiteral("fr")) != nullptr);
+
+        const QString served = QDir(m_dir.path()).filePath(QStringLiteral("served"));
+        QVERIFY(QFile::remove(QDir(served).filePath(QStringLiteral("x-model.fren.bin"))));
+        actionOf(*sheet, QStringLiteral("fr"))->click();
+        QTRY_COMPARE(actionOf(*sheet, QStringLiteral("fr"))->text(), QStringLiteral("Try again"));
+
+        QVERIFY(!publish().isEmpty()); // the file is back
+        actionOf(*sheet, QStringLiteral("fr"))->click();
+        QTRY_COMPARE(actionOf(*sheet, QStringLiteral("fr"))->text(), QStringLiteral("Remove"));
+    }
+
+    void withoutAListItSaysSoAndOffersAnotherTry()
+    {
+        ModelStore store(QDir(m_dir.path()).filePath(QStringLiteral("models3")));
+        ModelManager manager(&store, QUrl::fromLocalFile(m_dir.path() + QStringLiteral("/none.json")));
+        QWidget window;
+        window.show();
+        auto* sheet = new OfflineModelsDialog(&manager, &store, names());
+        sheet->open(&window);
+        const auto title = [sheet] {
+            const auto* state = sheet->findChild<tk::ui::EmptyState*>();
+            return state != nullptr ? state->titleLabel()->text() : QString();
+        };
+        QTRY_COMPARE(title(), QStringLiteral("Could not get the list of languages"));
     }
 };
 

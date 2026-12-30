@@ -19,6 +19,7 @@ public:
 
 signals:
   void progress(const QString &message);
+  void partStarted(int part, int parts);
   void finished(const QStringList &audioFiles);
   void failed(const QString &message);
 

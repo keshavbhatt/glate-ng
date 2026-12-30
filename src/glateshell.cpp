@@ -251,7 +251,6 @@ void GlateShell::showBugReport(const QString& description)
     auto* sheet = new ReportSheet({.details = details.split(u'\n', Qt::SkipEmptyParts),
                                    .leftOut = tr("nothing from your translations")});
     sheet->setWidthPx(620);
-    sheet->textArea()->setMinimumHeight(scaled(120));
     sheet->textArea()->setPlainText(m_reportDraft);
     connect(sheet->textArea(), &QPlainTextEdit::textChanged, this,
             [this, sheet] { m_reportDraft = sheet->textArea()->toPlainText(); });

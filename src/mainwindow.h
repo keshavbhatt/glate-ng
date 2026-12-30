@@ -70,7 +70,7 @@ private slots:
   void on_src2_textChanged();
   void on_share_clicked();
   void openSettings() const;
-  void on_history_clicked() const;
+  void on_history_clicked();
   void on_lineByline_clicked();
   void on_menu_clicked();
   void openAccount() const;
@@ -136,8 +136,7 @@ private:
   MainView *ui;
   Ui::textOptionForm textOptionForm;
 
-  LineByLine *m_lineByLine = nullptr;
-  Share *m_share = nullptr;
+  QPointer<LineByLine> m_lineByLine; // while its sheet is open
   Request *m_request = nullptr;
   QMediaPlayer *m_player = nullptr;
   QClipboard *m_clipboard = nullptr;
@@ -171,7 +170,7 @@ private:
   glate::offline::ModelStore        *m_modelStore    = nullptr;
   glate::offline::ModelManager      *m_modelManager  = nullptr;
   glate::offline::OfflineTranslator *m_offline       = nullptr;
-  OfflineModelsDialog               *m_offlineDialog = nullptr;
+  QPointer<OfflineModelsDialog>      m_offlineDialog; // while its sheet is open
   quint64                            m_offlineRequest = 0;
 
   // App shell
