@@ -40,7 +40,7 @@ private:
   bool m_active = false;
 
   static constexpr int kMaxChunkLength = 1400;
-  static constexpr int kFallbackChunkLength = 700;
+  static constexpr int kShortestChunkLength = 150;
 };
 
 #endif // TTSDOWNLOADER_H

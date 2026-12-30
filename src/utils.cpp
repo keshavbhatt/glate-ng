@@ -123,25 +123,25 @@ QString utils::htmlToPlainText(QString str) {
       .replace("&#39;", "'");
 }
 
-bool utils::splitString(const QString &str, int m, QStringList &list) {
-  if (m < 1)
-    return false;
-  QStringList words = str.split(" ");
-  while (words.isEmpty() == false) {
-    QString strPart;
-    if (QString(words.join(" ")).length() > m) {
-      for (int i = 0; i < words.count(); i++) {
-        if (strPart.length() < m) {
-          strPart.append(words.at(i) + " ");
-          words.removeAt(i);
-          --i;
-        }
-      }
-    } else if (QString(words.join(" ")).length() < m) {
-      strPart.append(words.join(" "));
-      words.clear();
-    }
-    list.append(strPart);
+QStringList utils::splitText(const QString &text, int longest) {
+  static const QString kSentenceEnds = QStringLiteral(".!?\n\u3002\uFF01\uFF1F\u0964");
+  QStringList parts;
+  QString rest = text.trimmed();
+  while (longest > 1 && rest.size() > longest) {
+    // The last sentence that fits, else the last word, else what fits.
+    qsizetype cut = -1;
+    for (qsizetype at = longest - 1; at >= longest / 2 && cut < 0; --at)
+      if (kSentenceEnds.contains(rest.at(at)))
+        cut = at + 1;
+    for (qsizetype at = longest - 1; at > 0 && cut < 0; --at)
+      if (rest.at(at).isSpace())
+        cut = at;
+    if (cut < 0)
+      cut = rest.at(longest - 1).isHighSurrogate() ? longest - 1 : longest;
+    parts.append(rest.left(cut).trimmed());
+    rest = rest.mid(cut).trimmed();
   }
-  return true;
+  if (!rest.isEmpty())
+    parts.append(rest);
+  return parts;
 }

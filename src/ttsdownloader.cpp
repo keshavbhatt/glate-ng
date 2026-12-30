@@ -29,9 +29,7 @@ void TtsDownloader::start(const QString &text, const QString &ttsLang,
   clearTempStorage();
   m_tempDir = new QTemporaryDir();
 
-  if (!utils::splitString(text, kMaxChunkLength, m_chunks) || m_chunks.isEmpty()) {
-    m_chunks = QStringList{text};
-  }
+  m_chunks = utils::splitText(text, kMaxChunkLength);
 
   m_ttsLang = ttsLang;
   m_voiceGender = voiceGender;
@@ -45,7 +43,6 @@ void TtsDownloader::start(const QString &text, const QString &ttsLang,
     return;
   }
 
-  emit progress(QString("Preparing audio... 1/%1").arg(m_chunks.size()));
   downloadCurrentChunk();
 }
 
@@ -74,15 +71,12 @@ bool TtsDownloader::retryCurrentChunkWithFallback() {
   }
 
   const QString currentChunk = m_chunks.at(m_currentIndex);
-  if (currentChunk.size() <= kFallbackChunkLength) {
+  if (currentChunk.size() <= kShortestChunkLength) {
     return false;
   }
-
-  QStringList fallbackChunks;
-  if (!utils::splitString(currentChunk, kFallbackChunkLength, fallbackChunks) ||
-      fallbackChunks.isEmpty()) {
-    return false;
-  }
+  // The service limits the bytes, and a character of some scripts takes nine of them.
+  const QStringList fallbackChunks =
+      utils::splitText(currentChunk, int(currentChunk.size() + 1) / 2);
 
   m_chunks.removeAt(m_currentIndex);
   for (int i = fallbackChunks.size() - 1; i >= 0; --i) {
@@ -104,7 +98,7 @@ void TtsDownloader::downloadCurrentChunk() {
     return;
   }
 
-  emit progress(QString("Preparing audio... %1/%2")
+  emit progress(tr("Preparing audio, %1 of %2.")
                     .arg(m_currentIndex + 1)
                     .arg(m_chunks.size()));
   emit partStarted(m_currentIndex + 1, int(m_chunks.size()));
@@ -114,7 +108,8 @@ void TtsDownloader::downloadCurrentChunk() {
   params.addQueryItem("ie", "UTF-8");
   params.addQueryItem("lang", m_ttsLang);
   params.addQueryItem("gender", m_voiceGender);
-  params.addQueryItem("text", m_chunks.at(m_currentIndex));
+  // Encoded here: QUrlQuery leaves "+" as it is, which is read as a space.
+  params.addQueryItem("text", QString::fromLatin1(QUrl::toPercentEncoding(m_chunks.at(m_currentIndex))));
   url.setQuery(params);
 
   QNetworkRequest request(url);
@@ -147,7 +142,8 @@ void TtsDownloader::downloadCurrentChunk() {
                               : reply->errorString();
       reply->deleteLater();
 
-      if (retryCurrentChunkWithFallback()) {
+      // Shorter parts help when the service refused this one, not when it is out of reach.
+      if (statusCode != 0 && retryCurrentChunkWithFallback()) {
         downloadCurrentChunk();
         return;
       }
