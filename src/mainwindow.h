@@ -101,7 +101,7 @@ private slots:
   void updateSwap();
   void setDetected(const QString &code);
   QString languageName(const QString &code) const;
-  void askForLanguage(const QStringList &candidates);
+  void askForLanguage(const QStringList &candidates, bool tooShort = true);
   void sayAlreadyIn(const QString &code, const QStringList &candidates);
   void sayNotOffline(const QStringList &codes);
   // Replaces the text to translate; Ctrl+Z brings the one before back.

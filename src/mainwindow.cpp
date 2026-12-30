@@ -1465,7 +1465,7 @@ void MainWindow::translateOffline(const QString &text) {
 }
 
 // The text is too short to tell its language: one press chooses it and translates.
-void MainWindow::askForLanguage(const QStringList &candidates) {
+void MainWindow::askForLanguage(const QStringList &candidates, bool tooShort) {
   QStringList offered;
   const auto offer = [&](const QString &code) {
     if (offered.size() < 3 && m_langCode.contains(code) && code != getTransLang() &&
@@ -1484,7 +1484,8 @@ void MainWindow::askForLanguage(const QStringList &candidates) {
   ui->src2->clear();
   auto *state = new tk::ui::EmptyState(
       QStringLiteral("languages"), tr("Which language is this?"),
-      tr("Glate cannot tell for sure. Choose one, or write a little more."));
+      tooShort ? tr("The text is too short to tell. Choose one, or write a little more.")
+               : tr("Choose the language of your text."));
   for (const QString &code : std::as_const(offered)) {
     QPushButton *choice = tk::ui::button(languageName(code));
     connect(choice, &QPushButton::clicked, this, [this, code] {
@@ -1512,7 +1513,7 @@ void MainWindow::sayAlreadyIn(const QString &code, const QStringList &candidates
   connect(target, &QPushButton::clicked, ui->lang2, &QComboBox::showPopup);
   state->addAction(target);
   QPushButton *wrong = tk::ui::button(tr("It is another language"), tk::ui::Kind::Flat);
-  connect(wrong, &QPushButton::clicked, this, [this, candidates] { askForLanguage(candidates); },
+  connect(wrong, &QPushButton::clicked, this, [this, candidates] { askForLanguage(candidates, false); },
           Qt::QueuedConnection);
   state->addAction(wrong);
   ui->showState(state);

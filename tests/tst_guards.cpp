@@ -43,6 +43,7 @@
 #include <QTest>
 #include <QTextEdit>
 #include <QToolButton>
+#include <QWindow>
 
 #include <AppCatalog.h>
 #include <algorithm>
@@ -881,6 +882,35 @@ private Q_SLOTS:
 
         view->src1->selectAll();
         QVERIFY(view->play1->toolTip().contains(QStringLiteral("selection")));
+        m_window.reset();
+    }
+
+    // Typing in the long list of languages goes to one, and Enter takes it.
+    void theVoiceListIsTypedInto()
+    {
+        m_window = std::make_unique<MainWindow>();
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        closeSheets();
+        auto* settings = m_window->findChild<Settings*>();
+        settings->open(m_window.get());
+        const auto buttons = settings->sheet()->findChildren<QPushButton*>();
+        const auto add = std::ranges::find_if(buttons, [](const QPushButton* button) {
+            return button->text() == QStringLiteral("Add a language...");
+        });
+        QVERIFY(add != buttons.end());
+        (*add)->click();
+        auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+        QVERIFY(menu != nullptr);
+        for (const Qt::Key key : {Qt::Key_G, Qt::Key_E, Qt::Key_R, Qt::Key_M}) {
+            QTest::keyClick(menu->windowHandle(), key);
+        }
+        QVERIFY(menu->activeAction() != nullptr);
+        QCOMPARE(menu->activeAction()->text(), QStringLiteral("German"));
+        QTest::keyClick(menu->windowHandle(), Qt::Key_Return);
+        QTRY_VERIFY(glate::voices::chosen().contains(QStringLiteral("de")));
+        glate::voices::clearVoice(QStringLiteral("de"));
+        closeSheets();
         m_window.reset();
     }
 
