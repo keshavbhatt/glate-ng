@@ -67,15 +67,11 @@ PAGES = [
         "The notes in What's new are an example, not the final text for 4.7.0.",
         "<b>Changed 2026-12-31, after the audit:</b> Send by email reads Email it in Report a problem, so its buttons fit a small window with large text."]),
 ]
-LATER = ("main", "share", "menus", "about", "tour")
-APPROVED: dict[str, str] = {p[0]: "2026-12-31" if p[0] in LATER else "2026-12-30" for p in PAGES if p[0] not in ("account", "menus")}  # only with the owner's word: "yes approved", "approved"
+LATER = ("main", "share", "menus", "account", "about", "tour")
+APPROVED: dict[str, str] = {p[0]: "2026-12-31" if p[0] in LATER else "2026-12-30" for p in PAGES}  # only with the owner's word: "yes approved", "approved"
 
 # the sections that wait on a page approved before; a page not named here waits whole
-CHANGED: dict[str, list[str]] = {
-    "menus": ["Main menu"],
-    "account": ["Trial", "What Pro adds", "Free, Pro for good, and no internet", "A plan for a time: running, ending soon, ended",
-                "Said once: the trial ended", "Said once: a plan ends soon"],
-}
+CHANGED: dict[str, list[str]] = {}
 
 
 def page(file: str, before: str, title: str, notes: list[str]) -> None:
