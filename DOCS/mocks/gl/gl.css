@@ -9,7 +9,9 @@
 
 /* the two panes, each with its own bar; Translate stands between them */
 .ds .gl-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--gap-related) minmax(0, 1fr); padding: 0 var(--gap-related) var(--gap-related); }
-.ds .k-toolbar.gl-bar { padding: calc(6px * var(--k)) var(--gap-related); min-height: 0; height: auto; }
+/* the bar is part of the window, so the cards stand clear of it on every side; its first icon is in
+   line with the texts and its last with the icons under them */
+.ds .k-toolbar.gl-bar { padding: var(--gap-related) calc(16px * var(--k)) var(--gap-related) calc(14px * var(--k)); min-height: 0; background: var(--bg); }
 .ds .gl-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-card); overflow: hidden; }
 .ds .gl-text { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; padding: var(--pad-panel); font-size: calc(var(--base) * 1.2); line-height: 1.55; white-space: pre-line; }
 .ds .gl-text.ph { color: var(--muted); }
@@ -17,17 +19,19 @@
 .ds .gl-mid { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; flex: 1 1 0; display: flex; flex-direction: column; }
 .ds .gl-mid > .k-empty { flex: 1 0 auto; }
 .ds .gl-cap { flex: none; padding: 0 var(--pad-panel) var(--gap-items); }
-.ds .gl-foot { flex: none; display: flex; align-items: center; gap: var(--gap-small); padding: var(--gap-related); border-top: 1px solid var(--border); }
-/* room for Swap, which stands on the seam */
-.ds .gl-pane:first-child .gl-foot { padding-right: calc(18px * var(--k)); }
-.ds .gl-pane:last-child .gl-foot { padding-left: calc(18px * var(--k)); }
-.ds .gl-foot .k-input { flex: 0 1 calc(210px * var(--k)); min-width: calc(110px * var(--k)); margin-right: var(--gap-small); }
-.ds .gl-foot .count { color: var(--muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 var(--gap-small); }
-.ds .gl-foot .count.bad { color: var(--danger); }
+/* the bar under both texts, part of the window; its ends are in line with the top bar's */
+.ds .gl-langs { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--gap-related); padding: 0 calc(16px * var(--k)) var(--gap-related); }
+.ds .gl-langs .half { display: flex; align-items: center; gap: var(--gap-small); min-width: 0; }
+.ds .gl-langs .k-input { flex: 0 1 calc(210px * var(--k)); min-width: calc(110px * var(--k)); }
+.ds .gl-langs .count { color: var(--muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 var(--gap-small); }
+/* the texts keep clear of the arrow, which reaches 14 px into each card */
+.ds .gl-pane:first-child .gl-text { padding-right: calc(24px * var(--k)); } .ds .gl-pane:last-child .gl-text { padding-left: calc(24px * var(--k)); }
+.ds .gl-pane:last-child .gl-cap { padding-left: calc(24px * var(--k)); }
+/* a message stands above the languages, never over them */
+.ds .gl-toast { pointer-events: auto; margin-bottom: calc(44px * var(--k)); }
 .ds .gl-gutter { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
-.ds .gl-go { height: calc(36px * var(--k)); box-shadow: 0 0 0 calc(3px * var(--k)) var(--bg); border-radius: 50% !important; padding: 0 !important; min-width: 0 !important; }
-.ds .gl-gutter .swap { position: absolute; bottom: var(--gap-related); }
-.ds .gl-top { flex: none; padding: var(--gap-items) var(--gap-groups) 0; }
+.ds .gl-go { height: calc(36px * var(--k)); border-radius: 50% !important; padding: 0 !important; min-width: 0 !important; }
+.ds .gl-top { flex: none; padding: 0 var(--gap-related) var(--gap-related); }
 
 /* the first run, in the result pane */
 .ds .gl-steps { display: flex; flex-direction: column; gap: var(--gap-items); text-align: left; max-width: calc(360px * var(--k)); margin-top: var(--gap-items); }
@@ -79,5 +83,3 @@
 .ds .gl-flow > .k-sheet .k-empty { flex: 1 1 auto; }
 .ds .k-table td.r > span { display: inline-flex; justify-content: flex-end; }
 .ds .k-input.area.gl-tall .v { white-space: pre-line; }
-/* Swap stands on the seam as the arrow does, on a round base of the window's colour */
-.ds .gl-gutter .swap .k-btn { border-radius: 50% !important; background: var(--bg); }

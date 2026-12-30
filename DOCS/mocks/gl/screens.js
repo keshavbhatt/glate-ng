@@ -7,6 +7,11 @@
   d.BRANDS.glate = ["Glate", "#1C71D8", "#62A0EA"];
   d.state.brand = "glate";
   const q = new URLSearchParams(location.search);
+  /* one theme at a time; the choice is kept from page to page where the browser allows it */
+  const KEPT = "glate-mock-theme";
+  const kept = () => { try { return localStorage.getItem(KEPT); } catch (e) { return ""; } };
+  const keep = v => { try { localStorage.setItem(KEPT, v); } catch (e) { /* file pages may not store */ } };
+  d.state.theme = q.get("theme") || (kept() === "light" ? "light" : "dark");
   const view = { scale: q.get("scale") || "100", win: q.get("win") || "1100", plan: q.get("plan") || "trial" };
   const free = () => view.plan === "free"; // the Pro label is for people on Free only
   const PRO = () => (free() ? d.pro() : "");
@@ -34,14 +39,17 @@
   function main(o = {}) {
     const [w, h] = W(), off = o.text ? "" : "disabled", none = o.result ? "" : "disabled";
     const n = o.over || (o.text || "").length;
-    const left = `<div class="gl-pane"><div class="gl-text${o.text ? "" : " ph"}">${o.text ? esc(o.text) : (o.focus ? `<i class="gl-caret"></i>` : "") + "Type or paste the text to translate"}</div>
-      <div class="gl-foot">${d.combo({ value: o.from || "English", lead: o.from === "Auto Detect" ? "wand" : "languages" })}<span class="grow"></span><span class="count">${n.toLocaleString("en")} / 5,000</span>${flat("clipboard-paste", "Paste", "Ctrl+Shift+V")}${flat("x", "Clear both texts", "Ctrl+Backspace", off)}${flat(o.reading === 1 ? "square" : "volume-2", o.reading === 1 ? "Stop reading" : "Read the text aloud", "", off)}</div></div>`;
-    const right = `<div class="gl-pane">${o.html ? `<div class="gl-mid">${o.html}</div>` : `<div class="gl-text${o.result ? (o.old ? " old" : "") : " ph"}">${o.result ? esc(o.result) : "The translation appears here"}</div>`}${o.caption ? `<div class="gl-cap">${o.caption}</div>` : ""}
-      <div class="gl-foot">${d.combo({ value: o.to || "French", lead: "languages" })}<span class="grow"></span>${flat("copy", "Copy the translation", "Ctrl+Shift+C", none)}${flat("share-2", "Share or export", "Ctrl+Shift+S", none)}${flat(o.reading === 2 ? "square" : "volume-2", o.reading === 2 ? "Stop reading" : "Read the translation aloud", "", none)}</div></div>`;
+    const left = `<div class="gl-pane"><div class="gl-text${o.text ? "" : " ph"}">${o.text ? esc(o.text) : (o.focus ? `<i class="gl-caret"></i>` : "") + "Type or paste the text to translate"}</div></div>`;
+    const right = `<div class="gl-pane">${o.html ? `<div class="gl-mid">${o.html}</div>` : `<div class="gl-text${o.result ? (o.old ? " old" : "") : " ph"}">${o.result ? esc(o.result) : "The translation appears here"}</div>`}${o.caption ? `<div class="gl-cap">${o.caption}</div>` : ""}</div>`;
     const go = B("", { kind: "primary", icon: "arrow-right", tip: o.working ? "Translating" : o.offline ? "Translate offline" : "Translate", key: "Shift+Enter", state: o.working ? "busy" : off }).replace('class="k-btn', 'class="gl-go k-btn');
-    const mid = `<div class="gl-gutter">${go}<span class="swap">${flat("arrow-left-right", o.from === "Auto Detect" ? "Choose the language of the text to swap the two" : "Swap the languages", "Ctrl+Shift+X", o.from === "Auto Detect" ? "disabled" : "")}</span></div>`;
-    return d.win({ w, h, main: bar(o) + (o.note ? `<div class="gl-top">${o.note}</div>` : "") + `<div class="gl-body">${left}${mid}${right}</div>` + (o.pop || ""),
-      winOverlay: o.sheet || (o.toast ? `<span style="pointer-events:auto">${o.toast}</span>` : ""), winOverlayAt: o.sheet ? "" : "bottom" });
+    const tight = W()[0] / scaleNow() < 800;
+    /* one bar under both texts: each text's tools at its outer end, the languages around Swap */
+    const count = `<span class="count" title="${n.toLocaleString("en")} of 5,000 characters">${n.toLocaleString("en")}${tight ? "" : " / 5,000"}</span>`;
+    const langs = `<div class="gl-langs"><div class="half">${flat(o.reading === 1 ? "square" : "volume-2", o.reading === 1 ? "Stop reading" : "Read the text aloud", "", off)}${flat("clipboard-paste", "Paste", "Ctrl+Shift+V")}${flat("x", "Clear both texts", "Ctrl+Backspace", off)}${count}<span class="grow"></span>${d.combo({ value: o.from || "English", lead: tight ? null : o.from === "Auto Detect" ? "wand" : "languages" })}</div>
+      ${flat("arrow-left-right", o.from === "Auto Detect" ? "Choose the language of the text to swap the two" : "Swap the languages", "Ctrl+Shift+X", o.from === "Auto Detect" ? "disabled" : "")}
+      <div class="half">${d.combo({ value: o.to || "French", lead: tight ? null : "languages" })}<span class="grow"></span>${flat("copy", "Copy the translation", "Ctrl+Shift+C", none)}${flat("share-2", "Share or export", "Ctrl+Shift+S", none)}${flat(o.reading === 2 ? "square" : "volume-2", o.reading === 2 ? "Stop reading" : "Read the translation aloud", "", none)}</div></div>`;
+    return d.win({ w, h, main: bar(o) + (o.note ? `<div class="gl-top">${o.note}</div>` : "") + `<div class="gl-body">${left}<div class="gl-gutter">${go}</div>${right}</div>${langs}` + (o.pop || ""),
+      winOverlay: o.sheet || (o.toast ? `<span class="gl-toast">${o.toast}</span>` : ""), winOverlayAt: o.sheet ? "" : "bottom" });
   }
   const done = (o = {}) => main(Object.assign({ text: EN, result: FR }, o));
   const over = s => () => done({ sheet: s });
@@ -52,7 +60,7 @@
   const bad = (title, text, actions) => d.empty({ kind: "bad", icon: "circle-alert", title, text, actions });
 
   /* ---- menus ---- */
-  const MENU = [{ t: "Settings", icon: "settings", key: "Ctrl+," }, { t: "Offline languages...", icon: "laptop" }, { t: "Account", icon: "user", key: "12 days left" }, "-",
+  const MENU = [{ t: "Settings", icon: "settings", key: "Ctrl+," }, { t: "Offline languages...", icon: "laptop" }, { t: "Account", icon: "user" }, "-",
     { t: "Welcome tour", icon: "sparkles" }, { t: "Keyboard shortcuts", icon: "keyboard", key: "F1" }, { t: "What's new", icon: "newspaper" }, { t: "Report a problem", icon: "bug" }, { t: "Open log folder", icon: "folder" }, { t: "Donate", icon: "heart" }, { t: "About Glate", icon: "info" }, { t: "More apps from Ktechpit", icon: "layout-grid" }, "-", { t: "Quit", icon: "power", key: "Ctrl+Q" }];
   const pop = (under, html, lead) => `<div class="gl-pop" data-under="${under}"${lead ? " data-lead" : ""}>${html}</div>`;
 
@@ -87,14 +95,14 @@
         : state === "link" ? act("link", "https://paste.rs/x7Qd2", "Link copied. Anyone who has it can read the text.", { actions: B("Copy", { size: "sm" }) + B("Open", { size: "sm" }) })
         : state === "failed" ? act("circle-alert", "Create a link", "Could not reach paste.rs: no internet connection.", { kind: "bad", actions: B("Try again", { size: "sm" }) })
         : act("link", "Create a link", "Puts the text on paste.rs, where anyone with the link can read it.", { pro: 1 }))
-      + act("audio-lines", "Export as audio...", "An MP3, OGG or WAV file of the text read aloud.", { pro: 1 })
+      + act("audio-lines", "Export as audio...", "An MP3, WAV, FLAC or M4A file of the text read aloud.", { pro: 1 })
       + act("file-text", state === "saved" ? "Saved as Le musee ouvre.txt" : "Save as text...", state === "saved" ? "In Documents." : "A plain text file.", state === "saved" ? { actions: B("Show in folder", { size: "sm" }) } : {}) + `</div>`, foot: { close: 1 } });
   }
   const slider = (name, pct, v) => `<div class="gl-slider"><span>${name}</span><span class="trk" title="${name} ${v}"><i style="width:${pct}%"></i><b style="left:calc((100% - 12px) * ${pct / 100})"></b></span><span class="v">${v}</span></div>`;
   function audio(state = "") {
     const work = state === "working", foot = work ? { lead: d.progress(62, "Exporting the audio", "5 of 8 parts", { w: K(260) }), cancel: true }
       : state === "done" ? { lead: d.line("ok", "Saved as Le musee ouvre.mp3 in Music."), cancel: "Show in folder", close: 1 }
-      : { lead: state === "failed" ? d.line("bad", "The speech service did not answer. Check your connection and try again.") : B("Listen first", { icon: "play", tip: "Plays the text with these choices" }), cancel: true, primary: state === "failed" ? "Try again" : "Export..." };
+      : { lead: state === "failed" ? d.line("bad", "The speech service did not answer.") : B("Listen first", { icon: "play", tip: "Plays the text with these choices" }), cancel: true, primary: state === "failed" ? "Try again" : "Export..." };
     return d.sheet({ title: "Export as audio", w: K(560), body: `<div class="gl-grid">${d.field({ combo: 1, label: "Voice", value: "French, female" })}${d.field({ combo: 1, label: "Format", value: "MP3" })}${d.field({ combo: 1, label: "Bitrate", value: "192 kbps" })}${d.field({ combo: 1, label: "Sample rate", value: "44.1 kHz" })}</div>`
       + sec("Sound", `<div>${slider("Speed", 40, "1.0x")}${slider("Volume", 50, "100%")}</div><div class="gl-grid">${d.numField({ label: "Fade in", value: "0.0", help: "Seconds." })}${d.numField({ label: "Fade out", value: "0.0", help: "Seconds." })}</div>` + d.sw("Echo", true) + `<div>${slider("Delay", 45, "500 ms")}${slider("Strength", 50, "50%")}</div>`), foot });
   }
@@ -129,10 +137,10 @@
     + (many ? [["Polish", "Male"], ["Portuguese", "Brazilian, female"]].map(([l, v]) => setRow(l, "", vox(v) + B("", { kind: "flat", icon: "x", tip: `${l}: read with the voice for every language` }))).join("") : "")
     + `<span>${B("Add a language...", { icon: "plus", size: "sm", tip: "Choose another voice for one language" })}</span>`);
   const translationPage = (o = {}) => sec("Offline", d.sw("Translate offline", !!o.on, o.cpu ? { sub: "This computer's processor is too old for offline translation. It needs SSE4.1.", state: "disabled" } : { pro: free(), sub: "On this computer, with the languages you downloaded." })
-    + (o.cpu ? "" : setRow("Offline languages", o.on ? "French and German, 65 MB" : "None downloaded", B("Manage...", { tip: "Download and remove languages" })))) + voices(o.voices);
+    + (o.cpu ? "" : setRow("Offline languages", o.on || o.have ? "French and German, 65 MB" : "None downloaded", B("Manage...", { tip: "Download and remove languages" })))) + voices(o.voices);
   const caps = ks => `<span class="k-hstack" style="gap:var(--gap-small);flex:none">${ks.map(d.kbd).join("")}</span>`;
   const quickPage = (state = "set") => sec("From any app", d.sw("Translate the selected text", state !== "off", { sub: "Select text anywhere, then press the keys." })
-    + { set: setRow("Keys", "Your desktop manages these keys.", caps(["Ctrl", "Alt", "T"]) + B("Change...", { tip: "Opens the desktop's own shortcut settings" })), taken: setRow("Keys", "Another app uses Ctrl+Alt+T. Choose other keys.", d.badge("Taken", "warn") + B("Choose keys...", { kind: "primary" })),
+    + { set: setRow("Keys", "Your desktop manages these keys.", caps(["Ctrl", "Shift", "Space"]) + B("Change...", { tip: "Opens the desktop's own shortcut settings" })), taken: setRow("Keys", "Another app uses Ctrl+Shift+Space. Choose other keys.", d.badge("Taken", "warn") + B("Choose keys...", { kind: "primary" })),
       nokey: setRow("Keys", "Your desktop asks you to choose the keys.", d.badge("No key", "warn") + B("Choose keys...", { kind: "primary" })), none: `<div class="k-vstack" style="gap:var(--gap-related)"><div><div>Keys</div><div class="t-small t-muted">This desktop does not let apps add shortcuts. Add one in its keyboard settings that runs this command:</div></div><div class="k-hstack">${d.input({ value: "glate --quick-translate", state: "readonly", w: "100%" }).replace('class="k-input', 'class="grow t-mono k-input')}${B("Copy", { icon: "copy", tip: "Copy the command" })}</div></div>`, off: "" }[state]);
   const appearancePage = () => sec("Look", choice("Theme", "Light or dark, or the same as the desktop.", d.seg(["Same as the desktop", "Light", "Dark"], 0))
     + choice("Size of text and controls", "Makes everything in the app larger. 100% follows the desktop.", d.seg(["100%", "110%", "125%", "150%"], ["100", "110", "125", "150"].indexOf(view.scale)))) + sec("Window", d.sw("Use Glate's own title bar", false, { sub: "Applies after a restart." }));
@@ -151,7 +159,7 @@
   const whatsNew = () => d.sheet({ title: "What's new", w: K(500), extra: d.combo({ value: "Version 4.7.0", w: K(150) }), body: `<span>A new look, and a voice for each language.</span><div class="k-sec tight"><span class="t-label">Added</span>${d.bullets(["Choose a reading voice for each language in Settings, Translation.", "Size of text and controls in Settings, Appearance."])}</div><div class="k-sec tight"><span class="t-label">Changed</span>${d.bullets(["Every screen has been redrawn, in light and dark.", "When a translation fails, the reason shows where the translation would be, with Try again."])}</div><div class="k-sec tight"><span class="t-label">Fixed</span>${d.bullets(["Online translations keep the paragraphs of your text.", "Glate starts again on older processors, such as the AMD Phenom."])}</div>`, foot: { lead: `<span class="t-small t-muted">Reopen this from About.</span>`, close: true } });
   const report = () => d.sheet({ title: "Report a problem", w: K(620), body: d.field({ label: "What happened, and what did you expect?", area: 1, state: "focus gl-tall", value: "Reading a Polish text aloud stops after the first sentence. I expected the whole text." })
     + `<div class="k-field"><label>Sent with your report (nothing from your translations)</label><div class="k-input area is-readonly"><span class="v t-mono">Glate 4.7.0, snap<br>Qt 6.11.2, Ubuntu 24.04, GNOME, Wayland<br>Scale 100%, text 11 pt, English<br>Offline engine: available, mode off, 2 languages (de, fr)</span></div></div>`,
-    foot: { lead: B("Copy details", { icon: "copy" }) + B("Send by email", { icon: "send", tip: "Opens your mail app with the report in it" }), cancel: true, primary: "Open the report page", icon: "external-link" } });
+    foot: { lead: B("Copy details", { icon: "copy" }) + B("Email it", { icon: "send", tip: "Opens your mail app with the report in it" }), cancel: true, primary: "Open the report page", icon: "external-link" } });
   const SHORTCUTS = [["Translate", [["Translate", "Shift+Enter"], ["Swap the languages", "Ctrl+Shift+X"], ["Paste", "Ctrl+Shift+V"], ["Clear both texts", "Ctrl+Backspace"], ["Copy the translation", "Ctrl+Shift+C"], ["Share or export", "Ctrl+Shift+S"], ["Line by line", "Ctrl+L"]]],
     ["History", [["Open history", "Ctrl+H"], ["Open the chosen translation", "Enter"], ["Remove it", "Delete"]]], ["General", [["Settings", "Ctrl+,"], ["Main menu", "F10"], ["Keyboard shortcuts", "F1|Ctrl+/"], ["Quit", "Ctrl+Q"]]]];
   function account(state) {
@@ -181,7 +189,7 @@
   /* ---- the pages: [title, why, draw, alone (no window around it)] ---- */
   const SCREENS = {
     main: () => [["A translation", "", () => done()], ["The first start", "", () => main({ from: "Auto Detect", html: FIRST(), focus: 1 })], ["Empty, later", "The arrow waits for text.", () => main({ from: "Auto Detect" })], ["Translating", "The last translation stays, paler, until the new one is there.", () => done({ working: 1, old: 1 })],
-      ["Reading aloud", "", () => done({ reading: 2 })], ["Copied", "", () => done({ toast: d.toast("Translation copied") })], ["Text over the limit", "Today the end of the text is cut off without a word.", () => main({ text: EN, over: 5000, note: d.note("warn", "Glate translates 5,000 characters at a time. The last 214 were left out.", { action: "Put the rest in next" }) })]],
+      ["Reading aloud", "", () => done({ reading: 2 })], ["Copied", "", () => done({ toast: d.toast("Translation copied") })], ["A long text", "Both texts scroll; the bars stay.", () => main({ text: Array(6).fill(EN).join("\n\n"), result: Array(6).fill(FR).join("\n\n") })], ["Text over the limit", "Today the end of the text is cut off without a word.", () => main({ text: Array(6).fill(EN).join("\n\n"), over: 5000, note: d.note("warn", "Glate translates 5,000 characters at a time. The last 214 were left out.", { action: "Put the rest in next" }) })]],
     offline: () => [["Online", "", () => done()], ["The mark opens the choice", "", () => done({ pillOpen: 1, pop: pop(".gl-pill", d.menu([{ t: "Translate online", on: 1, key: "Google" }, { t: "Translate offline", icon: "laptop", pro: free(), key: "This computer" }, "-", { t: "Offline languages...", icon: "languages" }]), 1) })], ["Offline mode on", "", () => done({ offline: 1, caption: d.line("", "Translated on this computer", { icon: "laptop" }) })], ["Google refuses, the languages are here", "Translated on this computer without asking, as today.", () => done({ caption: d.line("", "Google is limiting requests, so this was translated on this computer", { icon: "laptop" }) })],
       ["A language is missing", "", () => main({ text: EN, offline: 1, to: "Japanese", sheet: needAsk() })], ["Auto Detect offline: the language is found", "The box under the text names it, so a wrong guess is seen and can be changed there.", () => done({ offline: 1, from: "English (detected)", caption: d.line("", "Translated on this computer", { icon: "laptop" }) })],
       ["Auto Detect offline: too short to be sure", "Glate asks instead of guessing. One press translates.", () => main({ text: "Taxi", offline: 1, from: "Auto Detect", html: d.empty({ icon: "languages", title: "Which language is this?", text: "The text is too short to tell. Choose one, or write a little more.", actions: ["English", "French", "German"].map(t => B(t)).join("") + B("Another...", { kind: "flat", tip: "Opens the list of languages under your text" }) }) })],
@@ -193,11 +201,11 @@
     "line-by-line": () => [["Line by line", "", over(lineByLine())]],
     share: () => [["Share or export", "", over(share())], ["Export as audio", "", over(audio())], ["Create a link: at work, done, failed; a text file saved", "", () => flow(["busy", "link", "failed", "saved"].map(share)), 1], ["Export as audio: at work, done, failed", "", () => flow(["working", "done", "failed"].map(audio)), 1]],
     languages: () => [["Offline languages", "", over(languages())], ["Nothing downloaded yet", "", over(languages("first"))], ["Getting the list, and no internet", "", () => flow(["loading", "failed"].map(languages)), 1]],
-    settings: () => [["Translation", "", over(settings("Translation", translationPage({ on: 1, voices: 1 })))], ["Translation, as installed", "", over(settings("Translation", translationPage()))], ["Quick Translate", "", over(settings("Quick Translate", quickPage()))], ["Appearance", "", over(settings("Appearance", appearancePage()))], ["General", "", over(settings("General", generalPage()))],
+    settings: () => [["Translation", "", () => done({ offline: !free(), caption: free() ? "" : d.line("", "Translated on this computer", { icon: "laptop" }), sheet: settings("Translation", translationPage({ on: !free(), have: 1, voices: 1 })) })], ["Translation, as installed", "", over(settings("Translation", translationPage()))], ["Quick Translate", "", over(settings("Quick Translate", quickPage()))], ["Appearance", "", over(settings("Appearance", appearancePage()))], ["General", "", over(settings("General", generalPage()))],
       ["An older processor; no tray; the language changed", "", () => flow([settings("Translation", translationPage({ cpu: 1 })), settings("General", generalPage({ notray: 1 })), settings("General", generalPage({ restart: 1 }))]), 1], ["Quick Translate: keys taken, none chosen, none possible, off", "", () => flow(["taken", "nokey", "none", "off"].map(s => settings("Quick Translate", quickPage(s)))), 1]],
-    menus: () => [["Main menu", "", () => done({ menuOpen: 1, pop: pop(".k-toolbar .side.end > .k-btn:last-child", d.menu(MENU)) })], ["The tray menu", "", () => d.menu([{ hd: "Glate" }, { t: "Open Glate", icon: "languages" }, { t: "Translate the selected text", icon: "keyboard", key: "Ctrl+Alt+T" }, "-", { t: "Settings", icon: "settings" }, "-", { t: "Quit Glate", icon: "power" }]), 1]],
+    menus: () => [["Main menu", "", () => done({ menuOpen: 1, pop: pop(".k-toolbar .side.end > .k-btn:last-child", d.menu(MENU)) })], ["The tray menu", "", () => d.menu([{ hd: "Glate" }, { t: "Open Glate", icon: "languages" }, { t: "Translate the selected text", icon: "keyboard", key: "Ctrl+Shift+Space" }, "-", { t: "Settings", icon: "settings" }, "-", { t: "Quit Glate", icon: "power" }]), 1]],
     tour: () => [["The tour", "Opens from the first start and from the main menu.", () => main({ from: "Auto Detect", sheet: tour() })], ["Without a key yet; a text is already there", "Try an example is left out when it would replace a text.", () => flow([tour({ nokey: 1, typed: 1 })]), 1]],
-    account: () => [["Trial", "", over(account("trial"))], ["What Pro adds", "", over(adds())], ["Offline translation on Free", "", over(proAsk("Translate offline with Pro", "Pro translates on this computer, without internet, also while Google limits requests.", "Translate online"))], ["Free, Pro, and no internet", "", () => flow(["free", "forever", "failed"].map(account)), 1], ["The other questions", "", () => flow([proAsk("Export as audio with Pro", "Pro saves the text read aloud as an MP3, OGG or WAV file.", "Save as text"), proAsk("Read more aloud with Pro", "Free reads 6 texts a day, and today's 6 are used. Pro reads as many as you like.")]), 1]],
+    account: () => [["Trial", "", over(account("trial"))], ["What Pro adds", "", over(adds())], ["Offline translation on Free", "", over(proAsk("Translate offline with Pro", "Pro translates on this computer, without internet, also while Google limits requests.", "Translate online"))], ["Free, Pro, and no internet", "", () => flow(["free", "forever", "failed"].map(account)), 1], ["The other questions", "", () => flow([proAsk("Export as audio with Pro", "Pro saves the text read aloud as an MP3, WAV, FLAC or M4A file.", "Save as text"), proAsk("Read more aloud with Pro", "Free reads 6 texts a day, and today's 6 are used. Pro reads as many as you like.")]), 1]],
     about: () => [["About", "", over(about())], ["What's new", "", over(whatsNew())], ["Report a problem", "", over(report())], ["Keyboard shortcuts", "", over(d.shortcuts(SHORTCUTS, { w: K(480), h: `min(100%, ${K(560)})` }))], ["Credits and licences", "In place of About; Close returns to it.", () => flow([credits(0), credits(1)]), 1]],
   };
 
@@ -217,7 +225,7 @@
     const S = d.state;
     const radios = (name, opts, cur) => opts.map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}"${cur === v ? " checked" : ""}> ${t}</label>`).join("");
     document.body.innerHTML = `<div class="ctl"><span><a href="index.html">All screens</a>${o.before ? `<a href="v1/${o.before}">Before the design system</a>` : ""}</span>
-      <span><b>Theme</b>${radios("theme", [["both", "both"], ["light", "light"], ["dark", "dark"]], S.theme)}</span>
+      <span><b>Theme</b>${radios("theme", [["dark", "dark"], ["light", "light"]], S.theme)}</span>
       <span><b>Desktop text</b>${radios("size", [["10", "10 pt"], ["11", "11 pt"], ["13", "13 pt"]], S.size)}</span>
       <span><b>Size of text and controls</b>${radios("scale", [["100", "100%"], ["110", "110%"], ["125", "125%"], ["150", "150%"]], view.scale)}</span>
       <span><b>Window</b>${radios("win", [["1100", "1100 by 680"], ["1024", "1024 by 640"]], view.win)}</span>
@@ -226,11 +234,11 @@
       <ol class="gl-notes">${o.notes.map(n => `<li>${n}</li>`).join("")}</ol><div id="ds-root"></div></div>`;
     const draw = () => {
       const root = document.getElementById("ds-root");
-      root.innerHTML = SCREENS[o.screen]().map(([h, why, f, plain]) => { const html = d.h2(h, why) + d.show(() => f(), plain ? { stack: 1 } : { stack: 1, scroll: 1 }); return o.approved ? html : d.change(h, html); }).join("");
+      root.innerHTML = SCREENS[o.screen]().map(([h, why, f, plain]) => { const html = d.h2(h, why) + d.show(() => f(), plain ? { stack: 1 } : { stack: 1, scroll: 1 }); return o.approved || (o.changed.length && !o.changed.includes(h)) ? html : d.change(h, html); }).join("");
       root.querySelectorAll(".ds.stage").forEach(e => e.style.setProperty("--k", scaleNow()));
       place(root);
     };
-    document.querySelectorAll(".ctl input").forEach(r => r.addEventListener("change", () => { if (r.name in view) view[r.name] = r.value; else S[r.name] = r.value; draw(); }));
+    document.querySelectorAll(".ctl input").forEach(r => r.addEventListener("change", () => { if (r.name in view) view[r.name] = r.value; else S[r.name] = r.value; if (r.name === "theme") keep(r.value); draw(); }));
     draw();
   }
 
