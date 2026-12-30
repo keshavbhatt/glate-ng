@@ -8,7 +8,8 @@
 .ds .gl-pill .k-ic:first-child { color: var(--success); } .ds .gl-pill.on .k-ic:first-child { color: var(--accent); } .ds .gl-pill.bad .k-ic:first-child { color: var(--danger); }
 
 /* the two panes, each with its own bar; Translate stands between them */
-.ds .gl-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--gap-related) minmax(0, 1fr); padding: 0 var(--gap-related) var(--gap-related); }
+/* the arrow has a column of its own: over a card it would cover the scroll bar */
+.ds .gl-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(44px * var(--k)) minmax(0, 1fr); padding: 0 var(--gap-related) var(--gap-related); }
 /* the bar is part of the window, so the cards stand clear of it on every side; its first icon is in
    line with the texts and its last with the icons under them */
 .ds .k-toolbar.gl-bar { padding: var(--gap-related) calc(16px * var(--k)) var(--gap-related) calc(14px * var(--k)); min-height: 0; background: var(--bg); }
@@ -24,9 +25,6 @@
 .ds .gl-langs .half { display: flex; align-items: center; gap: var(--gap-small); min-width: 0; }
 .ds .gl-langs .k-input { flex: 0 1 calc(210px * var(--k)); min-width: calc(110px * var(--k)); }
 .ds .gl-langs .count { color: var(--muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 var(--gap-small); }
-/* the texts keep clear of the arrow, which reaches 14 px into each card */
-.ds .gl-pane:first-child .gl-text { padding-right: calc(24px * var(--k)); } .ds .gl-pane:last-child .gl-text { padding-left: calc(24px * var(--k)); }
-.ds .gl-pane:last-child .gl-cap { padding-left: calc(24px * var(--k)); }
 /* a message stands above the languages, never over them */
 .ds .gl-toast { pointer-events: auto; margin-bottom: calc(44px * var(--k)); }
 .ds .gl-gutter { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
