@@ -29,7 +29,7 @@ Mozilla's engine into `third_party/translations` (ADR-003).
 
 - No em dashes or en dashes anywhere.
 - Mocks before screens: every new screen or visible UI change first gets an HTML mock in
-  `DOCS/mocks/` that the owner approves; approval is recorded in `DOCS/mocks/index.html`.
+  `DOCS/mocks/` that the owner approves; approval is recorded in `DOCS/mocks/build.py`, which writes `DOCS/mocks/index.html`.
 - Never log the text being translated, its translation, or paths under the home folder: the
   log can go into a bug report (ADR-008). Use the `glate.*` categories from `Logging.h`.
 - New code (`modules/OfflineTranslation`, `modules/AppShell`, `modules/GlobalShortcut`, `tests/`) follows `.clang-format`,

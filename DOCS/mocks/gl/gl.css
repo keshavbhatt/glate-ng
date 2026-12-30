@@ -1,0 +1,77 @@
+/* Glate's own parts, for which the kit has none: the two text panes and their bars, line by line,
+   sliders. They read only the kit's tokens. */
+
+/* the toolbar: the sides never give way */
+.ds .k-win .k-toolbar .side { min-width: max-content; }
+.ds .gl-icon { width: calc(1px * var(--side) * var(--k)); height: calc(1px * var(--side) * var(--k)); display: block; flex: none; }
+.ds .gl-pill { display: inline-flex; align-items: center; gap: var(--gap-small); height: var(--h-small); padding: 0 var(--gap-items); border-radius: 999px; background: var(--fill); color: var(--text); font-size: var(--fs-small); font-weight: var(--w-strong); }
+.ds .gl-pill .k-ic { color: var(--success); }
+
+/* the two panes, each with its own bar; Translate stands between them */
+.ds .gl-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(40px * var(--k)) minmax(0, 1fr); gap: var(--gap-items); padding: var(--gap-groups); padding-top: var(--gap-items); }
+.ds .gl-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-card); overflow: hidden; }
+.ds .gl-text { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; padding: var(--pad-panel); font-size: calc(var(--base) * 1.2); line-height: 1.55; white-space: pre-line; }
+.ds .gl-text.ph { color: var(--muted); }
+.ds .gl-text.old { color: var(--faint); }
+.ds .gl-mid { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; flex: 1 1 0; display: flex; flex-direction: column; }
+.ds .gl-mid > .k-empty { flex: 1 0 auto; }
+.ds .gl-cap { flex: none; padding: 0 var(--pad-panel) var(--gap-items); }
+.ds .gl-foot { flex: none; display: flex; align-items: center; gap: var(--gap-small); padding: var(--gap-items); border-top: 1px solid var(--border); }
+.ds .gl-foot .k-input { flex: 0 1 calc(210px * var(--k)); min-width: calc(110px * var(--k)); margin-right: var(--gap-small); }
+.ds .gl-foot .count { color: var(--muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 var(--gap-small); }
+.ds .gl-foot .count.bad { color: var(--danger); }
+.ds .gl-gutter { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+.ds .gl-go { width: calc(40px * var(--k)); height: calc(40px * var(--k)); border-radius: 50% !important; padding: 0 !important; min-width: 0 !important; }
+.ds .gl-gutter .swap { position: absolute; bottom: var(--gap-items); }
+.ds .gl-top { flex: none; padding: var(--gap-items) var(--gap-groups) 0; }
+
+/* the first run, in the result pane */
+.ds .gl-steps { display: flex; flex-direction: column; gap: var(--gap-items); text-align: left; max-width: calc(360px * var(--k)); margin-top: var(--gap-items); }
+.ds .gl-steps > div { display: grid; grid-template-columns: calc(16px * var(--k)) 1fr; gap: var(--gap-items); align-items: start; }
+.ds .gl-steps .k-ic { color: var(--accent); margin-top: calc(2px * var(--k)); }
+
+/* line by line: both languages of a line side by side */
+.ds .gl-lines { display: flex; flex-direction: column; gap: var(--gap-tight); margin: 0 calc(-1 * var(--pad-row)); }
+.ds .gl-line { display: grid; grid-template-columns: 1fr 1fr calc(92px * var(--k)); gap: var(--gap-groups); align-items: start; padding: var(--gap-related) var(--pad-row); border-radius: var(--r-control); min-height: calc(44px * var(--k)); }
+.ds .gl-line > span:not(.acts) { padding-top: calc(3px * var(--k)); }
+.ds .gl-line.on { background: var(--accent-soft); } .ds .gl-line.is-hover { background: var(--hover); }
+.ds .gl-line .acts { display: flex; justify-content: flex-end; gap: var(--gap-small); visibility: hidden; }
+.ds .gl-line.on .acts, .ds .gl-line.is-hover .acts { visibility: visible; }
+.ds .gl-line.hd { min-height: 0; padding-bottom: 0; }
+
+/* history: the two texts of an entry under each other */
+.ds .gl-scroll { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; margin: 0 calc(-1 * var(--pad-row)); min-height: 0; }
+.ds .gl-scroll > .k-row { flex: none; }
+
+/* a slider with its value: the knob stays whole at both ends */
+.ds .gl-slider { display: grid; grid-template-columns: calc(110px * var(--k)) 1fr calc(56px * var(--k)); gap: var(--gap-items); align-items: center; min-height: var(--h-control); }
+.ds .gl-slider .trk { position: relative; height: 4px; border-radius: 2px; background: var(--track); }
+.ds .gl-slider .trk i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--text); }
+.ds .gl-slider .trk b { position: absolute; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--text); }
+.ds .gl-slider .v { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.ds .gl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-items) var(--gap-columns); }
+
+/* links inside running text are underlined, as the kit's status line draws them */
+.ds .gl-inline .k-btn.link { font-size: inherit; display: inline; padding: 0; height: auto; white-space: normal; text-decoration: underline; text-underline-offset: 0.18em; }
+.ds .gl-set { display: flex; align-items: center; gap: var(--gap-items); }
+.ds .gl-set > .w { flex: 1 1 0; min-width: 0; }
+.ds .gl-set .sub { display: block; font-size: var(--fs-small); color: var(--muted); }
+.ds .gl-act { width: calc(112px * var(--k)); flex: none; display: flex; justify-content: flex-end; }
+.ds .gl-pop { position: absolute; z-index: 6; }
+.ds .gl-flow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--gap-sections); }
+.ds .gl-flow > .k-sheet { flex: none; }
+.ds .k-input.area.gl-tall { min-height: calc(110px * var(--k)); align-items: flex-start; white-space: pre-line; }
+
+/* the review page around the mocks (not part of the app) */
+.dspage .gl-notes { background: #FFF6C9; color: #2A2617; border: 1px solid #E7D58A; border-radius: 12px; padding: 12px 18px 12px 38px; max-width: 120ch; font-size: 13px; margin: 8px 0 0; }
+.dspage .gl-notes li { margin: 4px 0; }
+.dspage .gl-notes .ask { font-weight: 700; color: #8A3B00; }
+.dspage .gl-mark { display: inline-block; vertical-align: middle; margin-left: 12px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #FBE7CC; color: #8A4A05; }
+.dspage .gl-mark.ok { background: #E3F0E7; color: #19753A; }
+.ds .k-btn.icon.gl-go { width: calc(40px * var(--k)); min-width: calc(40px * var(--k)); flex: none; }
+.ds .gl-caret { display: inline-block; width: 1px; height: 1.2em; background: var(--text); vertical-align: text-bottom; margin-right: 1px; }
+/* a sheet drawn on its own has no window to take its height from */
+.ds .gl-flow > .k-sheet[style*="min(100%"] { height: calc(420px * var(--k)) !important; }
+.ds .gl-flow > .k-sheet .k-empty { flex: 1 1 auto; }
+.ds .k-table td.r > span { display: inline-flex; justify-content: flex-end; }
+.ds .k-input.area.gl-tall .v { white-space: pre-line; }

@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Writes every Glate mock page and the index. The screens are drawn in the browser by
+gl/screens.js with the design system's mock kit (ds/, a copy of the studio's, never edited
+here). This script holds each page's notes and its approval.
+Run: python3 DOCS/mocks/build.py"""
+import json
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent
+ASK = '<span class="ask">Your call:</span> '
+# file, the approved mock from before, title, what is on it, notes
+PAGES = [
+    ("main", "main-welcome.html", "Main window", "A translation, first start, empty, translating, reading, too long", [
+        "The layout is the one you know: two texts, the arrow between them, the languages under each. Each text and its bar are now one card.",
+        "Line by line and History have words beside their icons. Help, Settings, Account and About move into one main menu, as in Omnidict.",
+        "New: while a text is translated the last one stays, paler, and the arrow shows a ring. Copy says it copied.",
+        ASK + "a text over 5,000 characters is cut off silently today. Here a line says how much was left out, with a button that puts the rest in next."]),
+    ("offline", "main-offline.html", "Offline translation", "Offline mode, the switch on 429, a missing language, Auto Detect", [
+        "The Offline mark and the line under a result stay as approved.",
+        "New: Translate online in the question about a missing language, for this one text."]),
+    ("errors", "error.html", "When something fails", "Google limits requests, no internet, reading aloud", [
+        ASK + "today every failure opens a window over the app. Here the reason stands where the translation would be, with Try again, and nothing has to be closed.",
+        "Translate offline shows when both languages are downloaded, or offers the download."]),
+    ("history", "", "History", "The list, search, clearing, empty", [
+        "Both texts of an entry under each other, instead of side by side and cut in half.",
+        "Clear history still asks first."]),
+    ("line-by-line", "", "Line by line", "Each line beside its translation", [
+        "One list with both languages in a row, instead of two lists and two boxes that repeat the chosen line. Copy and read are on the line itself."]),
+    ("share", "", "Share or export", "Email, link, audio, text file", [
+        "Each way to share is a row that says what it does. What happened shows on the same row instead of in a box at the bottom.",
+        "The link row says that anyone with the link can read the text."]),
+    ("languages", "", "Offline languages", "Download, update, remove", [
+        "The same list, with sizes, progress in MB, and an Update button. Today an update can only be had by removing the language first."]),
+    ("settings", "settings.html", "Settings", "Translation, Quick Translate, Appearance, General", [
+        "The shared Settings sheet: pages at the left, search, changes saved at once.",
+        "New: a reading voice for each language (GitHub #6). One voice for every language, then exceptions you add.",
+        "New: Size of text and controls, as in every Ktechpit app.",
+        "On a processor without SSE4.1 offline translation is shown switched off, with the reason."]),
+    ("menus", "help-menu.html", "Menus", "Main menu and tray menu", [
+        "One main menu in place of four buttons and the Help menu."]),
+    ("account", "plans.html", "Account and Pro", "Trial, Free, Pro, what Pro adds, the questions", [
+        "The shared Account sheet and wording. What Pro adds has two columns, Free and Pro; the trial is in Account.",
+        "The trial stays 15 days, as now."]),
+    ("about", "about.html", "About, What's new, Report a problem, Shortcuts", "The sheets every Ktechpit app shares", [
+        "The shared sheets. Credits and licences open from About.",
+        "The notes in What's new are an example, not the final text for 4.7.0."]),
+]
+APPROVED: dict[str, str] = {}  # page: date, only with the owner's word
+
+
+def page(file: str, before: str, title: str, notes: list[str]) -> None:
+    data = json.dumps({"screen": file, "title": title, "before": before, "approved": APPROVED.get(file, ""), "notes": notes},
+                      ensure_ascii=False).replace("</", "<\\/")
+    (OUT / f"{file}.html").write_text(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Glate mock: {title}</title>
+<link rel="stylesheet" href="ds/ds.css"><link rel="stylesheet" href="gl/gl.css">
+<script src="ds/icons.js"></script><script src="gl/icons.js"></script><script src="ds/ds.js"></script><script src="gl/screens.js"></script></head>
+<body><script>gl.page({data});</script></body></html>
+""")
+
+
+def card(file: str, title: str, desc: str) -> str:
+    mark = f'<em class="ok">Approved {APPROVED[file]}</em>' if file in APPROVED else '<em class="wait">Unapproved</em>'
+    return f'<a href="{file}.html"><b>{title}</b><span>{desc}</span>{mark}</a>'
+
+
+def group(title: str, cards: list[str]) -> str:
+    return f'<h2>{title}</h2><div class="grid">{"".join(cards)}</div>' if cards else ""
+
+
+for file, before, title, _, notes in PAGES:
+    page(file, before, title, notes)
+waiting = [card(f, t, s) for f, _, t, s, _ in PAGES if f not in APPROVED]
+done = [card(f, t, s) for f, _, t, s, _ in PAGES if f in APPROVED]
+(OUT / "index.html").write_text(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Glate mocks</title><style>
+  body {{ margin: 0; background: #EEF0F3; color: #16181C; font: 14px/1.5 system-ui, "Noto Sans", sans-serif; }}
+  .idx {{ max-width: 1040px; margin: 0 auto; padding: 32px 24px 80px; }}
+  h1 {{ font-size: 26px; margin: 0; }} h2 {{ font-size: 18px; margin: 28px 0 0; }} p {{ color: #555D6A; max-width: 90ch; }}
+  .grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }}
+  .grid a {{ display: block; padding: 14px 16px; border-radius: 12px; background: #fff; border: 1px solid #DDE0E6; color: inherit; text-decoration: none; }}
+  .grid a:hover {{ background: #F7F8FA; }} .grid b {{ display: block; margin-bottom: 2px; }} .grid span {{ color: #555D6A; font-size: 12px; display: block; }}
+  .grid em {{ font-style: normal; font-size: 11px; display: block; margin-top: 6px; font-weight: 600; }} em.wait {{ color: #8A4A05; }} em.ok {{ color: #19753A; }}
+</style></head><body><div class="idx">
+  <h1>Glate mocks</h1>
+  <p>Every screen before it is coded, in light and dark. Each page has switches for the desktop's text size, Size of text and controls, and a 1024 by 640 window. Notes marked "Your call" need an answer.</p>
+  {group("Waiting for your approval", waiting)}{group("Approved", done)}
+  <h2>Before the design system</h2>
+  <p>The approved mocks that Glate 4.6 is built from: <a href="v1/index.html">v1/index.html</a>.</p>
+</div></body></html>
+""")
+print(f"{len(PAGES)} pages, waiting for approval: {len(waiting)}")

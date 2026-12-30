@@ -49,7 +49,7 @@ SPDX-License-Identifier = "ISC"
 
 # The design mocks embed Lucide glyph paths in their helper script.
 [[annotations]]
-path = "DOCS/mocks/mock.js"
+path = ["DOCS/mocks/v1/mock.js", "DOCS/mocks/ds/icons.js", "DOCS/mocks/gl/icons.js"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Keshav Bhatt (Ktechpit)", "Lucide Contributors"]
 SPDX-License-Identifier = "GPL-3.0-or-later AND ISC"

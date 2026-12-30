@@ -1,35 +1,16 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Glate mock: Index</title><link rel="stylesheet" href="mock.css"><script src="mock.js"></script><script src="main.js"></script></head>
-<body>
-<style>
-  .idx { max-width: 960px; margin: 0 auto; padding: 8px 0 80px; }
-  .idx h1 { font-size: 24px; margin-bottom: 6px; } .idx h2 { margin-top: 24px; font-size: 16px; }
-  .idx .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
-  .idx .grid a { display: block; padding: 14px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); color: var(--text); }
-  .idx .grid a:hover { background: var(--hover); }
-  .idx .grid a b { display: block; margin-bottom: 2px; }
-  .idx .grid a span { color: var(--muted); font-size: 12px; display: block; }
-  .idx .grid a em { font-style: normal; font-size: 11px; color: var(--warning); display: block; margin-top: 6px; }
-  .idx .grid a em.ok { color: var(--offline); }
-</style>
-<div class="idx">
+<html lang="en"><head><meta charset="utf-8"><title>Glate mocks</title><style>
+  body { margin: 0; background: #EEF0F3; color: #16181C; font: 14px/1.5 system-ui, "Noto Sans", sans-serif; }
+  .idx { max-width: 1040px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 26px; margin: 0; } h2 { font-size: 18px; margin: 28px 0 0; } p { color: #555D6A; max-width: 90ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+  .grid a { display: block; padding: 14px 16px; border-radius: 12px; background: #fff; border: 1px solid #DDE0E6; color: inherit; text-decoration: none; }
+  .grid a:hover { background: #F7F8FA; } .grid b { display: block; margin-bottom: 2px; } .grid span { color: #555D6A; font-size: 12px; display: block; }
+  .grid em { font-style: normal; font-size: 11px; display: block; margin-top: 6px; font-weight: 600; } em.wait { color: #8A4A05; } em.ok { color: #19753A; }
+</style></head><body><div class="idx">
   <h1>Glate mocks</h1>
-  <p class="muted">Every new screen before it is coded. The toolbar at the bottom right switches dark and light and hides the review notes; yellow pins match the numbered notes under each window. Approval is recorded here.</p>
-  <h2>App shell</h2>
-  <div class="grid">
-    <a href="styling.html"><b>Look and feel</b><span>Lucide icons tinted per theme, Omnidict colours</span><em class="ok">Approved 2026-11-04</em></a>
-    <a href="main-offline.html"><b>Offline mode indicator</b><span>Top bar pill, translate button dot, result caption</span><em class="ok">Approved 2026-10-23</em></a>
-    <a href="main-fallback.html"><b>Offline fallback on 429</b><span>When Google limits requests: translate on this device right away</span><em class="ok">Approved 2026-11-04</em></a>
-    <a href="main-welcome.html"><b>First run</b><span>Welcome card in the empty result pane, no popup</span><em class="ok">Approved 2026-10-23</em></a>
-    <a href="help-menu.html"><b>Help menu</b><span>Tour, What's new, shortcuts, Report a bug, log folder</span><em class="ok">Approved 2026-10-23</em></a>
-    <a href="about.html"><b>About</b><span>Roomier layout, More apps cards, Report a bug in the footer</span><em class="ok">Approved 2026-11-04</em></a>
-    <a href="whats-new.html"><b>What's new</b><span>Once after an update, from the metainfo release notes</span><em class="ok">Approved 2026-10-23</em></a>
-    <a href="bug-report.html"><b>Bug report</b><span>GitHub issue or email, details on the clipboard</span><em class="ok">Approved 2026-10-23</em></a>
-    <a href="error.html"><b>Error with report</b><span>Clear heading and a Report a bug button</span><em class="ok">Approved 2026-10-23</em><em class="ok">429 wording approved 2026-11-04</em></a>
-    <a href="plans.html"><b>Plans</b><span>Free, Evaluation and Pro compared, your plan marked</span><em class="ok">Approved 2026-11-04</em></a>
-    <a href="settings.html"><b>Settings redesign</b><span>Translation, Quick Translate, Appearance, General; one scrolling page</span><em class="ok">Approved 2026-11-04</em></a>
-    <a href="settings-shortcut.html"><b>Quick Translate shortcut</b><span>Wayland through the desktop portal, key states in Settings</span><em class="ok">Approved 2026-10-23</em></a>
-  </div>
-</div>
-
-</body></html>
+  <p>Every screen before it is coded, in light and dark. Each page has switches for the desktop's text size, Size of text and controls, and a 1024 by 640 window. Notes marked "Your call" need an answer.</p>
+  <h2>Waiting for your approval</h2><div class="grid"><a href="main.html"><b>Main window</b><span>A translation, first start, empty, translating, reading, too long</span><em class="wait">Unapproved</em></a><a href="offline.html"><b>Offline translation</b><span>Offline mode, the switch on 429, a missing language, Auto Detect</span><em class="wait">Unapproved</em></a><a href="errors.html"><b>When something fails</b><span>Google limits requests, no internet, reading aloud</span><em class="wait">Unapproved</em></a><a href="history.html"><b>History</b><span>The list, search, clearing, empty</span><em class="wait">Unapproved</em></a><a href="line-by-line.html"><b>Line by line</b><span>Each line beside its translation</span><em class="wait">Unapproved</em></a><a href="share.html"><b>Share or export</b><span>Email, link, audio, text file</span><em class="wait">Unapproved</em></a><a href="languages.html"><b>Offline languages</b><span>Download, update, remove</span><em class="wait">Unapproved</em></a><a href="settings.html"><b>Settings</b><span>Translation, Quick Translate, Appearance, General</span><em class="wait">Unapproved</em></a><a href="menus.html"><b>Menus</b><span>Main menu and tray menu</span><em class="wait">Unapproved</em></a><a href="account.html"><b>Account and Pro</b><span>Trial, Free, Pro, what Pro adds, the questions</span><em class="wait">Unapproved</em></a><a href="about.html"><b>About, What's new, Report a problem, Shortcuts</b><span>The sheets every Ktechpit app shares</span><em class="wait">Unapproved</em></a></div>
+  <h2>Before the design system</h2>
+  <p>The approved mocks that Glate 4.6 is built from: <a href="v1/index.html">v1/index.html</a>.</p>
+</div></body></html>

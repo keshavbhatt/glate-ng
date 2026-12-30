@@ -205,7 +205,7 @@ to Glate's strict lint set (ADR-002); it has its own tests in its repository.
 **Context.** The owner asked for the look of the other Ktechpit apps (Omnidict, Red): Lucide
 glyphs and Omnidict's palette, and for the icons to look right in both themes. Glate's Remix
 Icon PNGs had their colour baked in, so several looked wrong in one theme. Mock
-`DOCS/mocks/styling.html`, approved 2026-11-04.
+`DOCS/mocks/v1/styling.html`, approved 2026-11-04.
 
 **Decision.** As Omnidict (ADR-014 there): Lucide SVGs, pulled with the rewrite kit's
 `icons/pull.sh` and drawn in `#000000`, live in `src/icons/ui/`. `glate::shell::icons`
