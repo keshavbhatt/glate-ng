@@ -243,8 +243,7 @@
       <span><b>Desktop text</b>${radios("size", [["10", "10 pt"], ["11", "11 pt"], ["13", "13 pt"]], S.size)}</span>
       <span><b>Size of text and controls</b>${radios("scale", [["100", "100%"], ["110", "110%"], ["125", "125%"], ["150", "150%"]], view.scale)}</span>
       <span><b>Window</b>${radios("win", [["1100", "1100 by 680"], ["1024", "1024 by 640"]], view.win)}</span>
-      <span><b>Plan</b>${radios("plan", [["trial", "first 15 days, or Pro"], ["free", "Free"]], view.plan)}</span>
-      ${o.screen === "main" ? `<span><b>Layout</b>${radios("layout", [["cards", "new: languages on top, Translate in the card"], ["line", "arrow on the line, languages under the texts"]], view.layout)}</span>` : ""}</div>
+      <span><b>Plan</b>${radios("plan", [["trial", "first 15 days, or Pro"], ["free", "Free"]], view.plan)}</span></div>
       <div class="pg"><h1>${esc(o.title)}${o.approved ? `<span class="gl-mark ok">Approved ${o.approved}</span>` : `<span class="gl-mark">Unapproved</span>`}</h1>
       <ol class="gl-notes">${o.notes.map(n => `<li>${n}</li>`).join("")}</ol><div id="ds-root"></div></div>`;
     const draw = () => {

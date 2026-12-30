@@ -14,7 +14,6 @@ PRO_LABEL = ("<b>Changed 2026-12-31, at your word:</b> the Pro label shows only 
 PAGES = [
     ("main", "main-welcome.html", "Main window", "A translation, first start, empty, translating, reading, too long", [
         "<b>Changed 2026-12-31, at your word:</b> drawn for the new look, not after 4.6.1. The languages are on top, where you choose first. Each text is a card with its own tools at the foot, and Translate is a button with its name on it. Nothing lies over a text or a scroll bar.",
-        ASK + "the Layout switch above also shows the other version, with the arrow on the line and the languages under the texts.",
         "Line by line and History have words beside their icons. Help, Settings, Account and About move into one main menu, as in Omnidict.",
         "New: while a text is translated the last one stays, paler, and Translate shows a ring. Copy says it copied.",
         ASK + "a text over 5,000 characters is cut off silently today. Here a line says how much was left out, with a button that puts the rest in next.",
@@ -66,10 +65,11 @@ PAGES = [
         "The notes in What's new are an example, not the final text for 4.7.0.",
         "<b>Changed 2026-12-31, after the audit:</b> Send by email reads Email it in Report a problem, so its buttons fit a small window with large text."]),
 ]
-APPROVED: dict[str, str] = {p[0]: "2026-12-30" for p in PAGES if p[0] not in ("main", "share", "menus", "about", "tour")}  # only with the owner's word: "yes approved", "approved"
+LATER = ("main", "share", "menus", "about", "tour")
+APPROVED: dict[str, str] = {p[0]: "2026-12-31" if p[0] in LATER else "2026-12-30" for p in PAGES}  # only with the owner's word: "yes approved", "approved"
 
 # the sections that wait on a page approved before; a page not named here waits whole
-CHANGED = {"share": ["Export as audio: at work, done, failed"], "menus": ["Main menu"], "about": ["Report a problem"], "tour": ["The tour"]}
+CHANGED: dict[str, list[str]] = {}
 
 
 def page(file: str, before: str, title: str, notes: list[str]) -> None:
