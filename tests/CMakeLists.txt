@@ -85,3 +85,10 @@ if(UNIX AND NOT APPLE)
     target_link_libraries(tst_mail PRIVATE global_shortcut Qt6::DBus)
     target_compile_definitions(tst_mail PRIVATE GLATE_MAIL_PORTAL)
 endif()
+
+# The service's answer, read in the app (src/).
+glate_add_test(tst_translation_reply tst_translation_reply.cpp Qt6::Core)
+target_sources(tst_translation_reply PRIVATE
+    "${PROJECT_SOURCE_DIR}/src/translationreply.cpp"
+    "${PROJECT_SOURCE_DIR}/src/translationreply.h")
+target_include_directories(tst_translation_reply PRIVATE "${PROJECT_SOURCE_DIR}/src")

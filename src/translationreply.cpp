@@ -1,0 +1,37 @@
+#include "translationreply.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonValue>
+
+namespace translationreply {
+
+QList<QStringList> sentences(const QString &reply) {
+  QList<QStringList> result;
+  const QJsonArray list =
+      QJsonDocument::fromJson(reply.toUtf8()).array().at(0).toArray();
+  for (const QJsonValue &item : list) {
+    const QJsonArray sentence = item.toArray();
+    if (sentence.size() >= 2)
+      result.append({sentence.at(0).toString(), sentence.at(1).toString()});
+  }
+  return result;
+}
+
+QString text(const QList<QStringList> &sentences) {
+  QString joined;
+  for (const QStringList &sentence : sentences)
+    joined += sentence.value(0);
+  return joined;
+}
+
+QString fromLines(const QList<QStringList> &lines) {
+  QJsonArray list;
+  for (qsizetype i = 0; i < lines.size(); ++i) {
+    const QString end = i + 1 < lines.size() ? QStringLiteral("\n") : QString();
+    list.append(QJsonArray{lines.at(i).value(0) + end, lines.at(i).value(1) + end});
+  }
+  return QString::fromUtf8(QJsonDocument(QJsonArray{list}).toJson(QJsonDocument::Compact));
+}
+
+} // namespace translationreply

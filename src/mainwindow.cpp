@@ -11,6 +11,7 @@
 #include "accountdialog.h"
 #include "licenseservice.h"
 #include "offlinemodelsdialog.h"
+#include "translationreply.h"
 #include "ui_mainwindow.h"
 #include "utils.h"
 
@@ -27,12 +28,10 @@
 #include "ShellStyle.h"
 #include "WelcomeCard.h"
 
-#include <QJsonArray>
 #include <QLabel>
 #include <QBuffer>
 #include <QMenu>
 #include <QPainter>
-#include <QJsonDocument>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QTabWidget>
@@ -455,8 +454,8 @@ void MainWindow::init_history() {
               to = historyItemMeta.at(1);
               src1 = historyItemMeta.at(2);
               src2 = historyItemMeta.at(3);
-              ui->src1->setText(src1);
-              ui->src2->setText(src2);
+              ui->src1->setPlainText(src1);
+              ui->src2->setPlainText(src2);
               m_resultOffline = historyItemMeta.value(4) == QLatin1String("offline");
               m_resultFallback = false;
               m_resultPair = tr("%1 to %2").arg(from, to);
@@ -548,7 +547,7 @@ void MainWindow::translateSelection() {
         << (isActiveWindow() ? "(window active)" : "(window not active)");
     return;
   }
-  ui->src1->setText(text);
+  ui->src1->setPlainText(text);
   ui->lang1->setCurrentIndex(0);
   m_translate->click();
 }
@@ -810,33 +809,16 @@ void MainWindow::saveByTransId(const QString &translationId,
 }
 
 void MainWindow::processTranslation(const QString &reply) {
-  m_currentTranslationData.clear();
-  const QJsonDocument jsonResponse = QJsonDocument::fromJson(reply.toUtf8());
-  if (jsonResponse.isEmpty()) {
-    qCWarning(glate::shell::lcNetwork) << "empty translation reply";
+  m_currentTranslationData = translationreply::sentences(reply);
+  if (m_currentTranslationData.isEmpty()) {
+    qCWarning(glate::shell::lcNetwork) << "translation reply without sentences";
     showError(tr("Could not translate"),
               tr("The translation service returned nothing. Try again in a "
                  "moment."),
               QString());
     return;
   }
-  QJsonArray jsonArray = jsonResponse.array();
-  foreach (const QJsonValue &val, jsonArray) {
-    if (val.isArray() && !val.toArray().isEmpty()) {
-      foreach (const QJsonValue &val2, val.toArray()) {
-        if (val2.isArray() && !val2.toArray().isEmpty() &&
-            val2.toArray().count() >= 2) {
-          QStringList translationFregments;
-          translationFregments << val2.toArray().at(0).toString();
-          translationFregments << val2.toArray().at(1).toString();
-          m_currentTranslationData.append(translationFregments);
-        }
-      }
-    }
-  }
-  foreach (QStringList translationFregments, m_currentTranslationData) {
-    ui->src2->append(translationFregments.at(0));
-  }
+  ui->src2->setPlainText(translationreply::text(m_currentTranslationData));
   // scroll to top
   ui->src2->verticalScrollBar()->triggerAction(QScrollBar::SliderToMinimum);
   m_resultOffline = m_nextResultOffline;
@@ -935,8 +917,8 @@ void MainWindow::on_switch_lang_clicked() const {
     const QString src1 = ui->src1->toPlainText();
     const QString src2 = ui->src2->toPlainText();
 
-    ui->src2->setText(src1);
-    ui->src1->setText(src2);
+    ui->src2->setPlainText(src1);
+    ui->src1->setPlainText(src2);
   }
 }
 
@@ -1127,7 +1109,7 @@ void MainWindow::on_src1_textChanged() const {
     const int diff = ui->src1->toPlainText().length() - 5000;
     QString newStr = ui->src1->toPlainText();
     newStr.chop(diff);
-    ui->src1->setText(newStr);
+    ui->src1->setPlainText(newStr);
     QTextCursor cursor(ui->src1->textCursor());
     cursor.movePosition(QTextCursor::End, QTextCursor::MoveAnchor);
     ui->src1->setTextCursor(cursor);
@@ -1188,8 +1170,8 @@ void MainWindow::on_lineByline_clicked() {
           return;
         }
 
-        m_currentTranslationData.clear();
-        processTranslation(QString::fromUtf8(jsonFile.readAll()));
+        m_currentTranslationData =
+            translationreply::sentences(QString::fromUtf8(jsonFile.readAll()));
         jsonFile.close();
 
         m_lineByLine->setData(m_currentTranslationData, getLangName(getSourceLang()),
@@ -1329,11 +1311,7 @@ void MainWindow::initOffline() {
             m_loader->stop();
             // Same shape as Google's reply, so display, history and the
             // line-by-line view work unchanged.
-            QJsonArray sentences;
-            for (const QStringList &pair : pairs)
-              sentences.append(QJsonArray{pair.value(0), pair.value(1)});
-            const QString reply = QString::fromUtf8(
-                QJsonDocument(QJsonArray{sentences}).toJson(QJsonDocument::Compact));
+            const QString reply = translationreply::fromLines(pairs);
             m_translationId = utils::generateRandomId(20);
             saveByTransId(m_translationId, reply);
             m_nextResultOffline = true;

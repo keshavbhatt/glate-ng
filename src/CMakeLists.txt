@@ -53,6 +53,8 @@ qt_add_executable(glate
     slider.h
     systemtraymanager.cpp
     systemtraymanager.h
+    translationreply.cpp
+    translationreply.h
     ttsdownloader.cpp
     ttsdownloader.h
     utils.cpp
