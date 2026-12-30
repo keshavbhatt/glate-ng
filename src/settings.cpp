@@ -133,7 +133,7 @@ void Settings::buildTranslation(SettingsPage *page) {
         oldProcessor
             ? tr("This computer's processor is too old for offline translation. It needs SSE4.1.")
             : tr("On this computer, with the languages you downloaded."));
-    m_offline->setProMark(!oldProcessor);
+    m_offline->setProMark(!oldProcessor && LicenseService::instance()->showsProLabel());
     m_offline->setChecked(available && m_settings.value(kKeyOfflineMode, false).toBool());
     m_offline->setEnabled(available);
     connect(m_offline, &QAbstractButton::toggled, this, [this](bool on) {

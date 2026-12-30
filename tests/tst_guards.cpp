@@ -419,6 +419,8 @@ private Q_SLOTS:
         m_window->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
         closeSheets();
+        // On Free, where the Pro labels take room too.
+        emit m_window->findChild<AccountLicenseManager*>()->licenseStatusUpdated(Status());
 
         mainWindow();
         settings();
@@ -562,6 +564,53 @@ private Q_SLOTS:
         menuItem(QStringLiteral("Welcome tour"))->trigger();
         QVERIFY(!press(QStringLiteral("Try an example")));
         closeSheets();
+        m_window.reset();
+    }
+
+    // No Pro label in the trial or once Pro is bought.
+    void theProLabelIsForFreeOnly()
+    {
+        QSettings().remove(QStringLiteral("shell/translationCount"));
+        m_window = std::make_unique<MainWindow>();
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        closeSheets();
+        m_window->findChild<MainView*>()->src1->clear();
+        auto* manager = m_window->findChild<AccountLicenseManager*>();
+        Status trial;
+        trial.evaluationActive = true;
+        trial.hasPaidAccess = true;
+        Status bought;
+        bought.active = true;
+        bought.hasPaidAccess = true;
+        const auto labels = [](const QWidget* place) {
+            const auto marks = place->findChildren<QWidget*>(QStringLiteral("proMark"));
+            return static_cast<int>(
+                std::ranges::count_if(marks, [](const QWidget* mark) { return mark->isVisible(); }));
+        };
+        for (const auto& [status, shown] :
+             {std::pair{trial, 0}, std::pair{Status(), 1}, std::pair{bought, 0}}) {
+            emit manager->licenseStatusUpdated(status);
+            QTRY_COMPARE(labels(m_window->findChild<MainView*>()), shown);
+            menuItem(QStringLiteral("Welcome tour"))->trigger();
+            const auto buttons = openSheet()->findChildren<QPushButton*>();
+            const bool offline = std::ranges::any_of(buttons, [](const QPushButton* button) {
+                return button->text() == QStringLiteral("Languages...");
+            });
+            QTRY_COMPARE(labels(openSheet()), offline ? shown : 0);
+            closeSheets();
+            m_window->findChild<ModeMark*>()->click();
+            auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+            QVERIFY(menu != nullptr);
+            const auto actions = menu->actions();
+            QCOMPARE(
+                std::ranges::count_if(actions, [](const QAction* a) { return a->property("pro").toBool(); }),
+                shown);
+            menu->close();
+            (new Share(result(), QStringLiteral("fr")))->open(m_window.get());
+            QTRY_COMPARE(labels(openSheet()), 2 * shown); // the link and the audio
+            closeSheets();
+        }
         m_window.reset();
     }
 

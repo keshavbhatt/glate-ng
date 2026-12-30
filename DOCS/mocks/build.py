@@ -8,20 +8,24 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent
 ASK = '<span class="ask">Your call:</span> '
+PRO_LABEL = ("<b>Changed 2026-12-31, at your word:</b> the Pro label shows only to people on Free, not in the first "
+             "15 days and not once Pro is bought. The Plan switch above shows both.")
 # file, the approved mock from before, title, what is on it, notes
 PAGES = [
     ("main", "main-welcome.html", "Main window", "A translation, first start, empty, translating, reading, too long", [
         "The layout is the one you know: two texts, the arrow between them, the languages under each. Each text and its bar are now one card.",
         "Line by line and History have words beside their icons. Help, Settings, Account and About move into one main menu, as in Omnidict.",
         "New: while a text is translated the last one stays, paler, and the arrow shows a ring. Copy says it copied.",
-        ASK + "a text over 5,000 characters is cut off silently today. Here a line says how much was left out, with a button that puts the rest in next."]),
+        ASK + "a text over 5,000 characters is cut off silently today. Here a line says how much was left out, with a button that puts the rest in next.",
+        PRO_LABEL]),
     ("offline", "main-offline.html", "Online and offline", "The mark at the top, the switch on 429, a missing language, finding the language", [
         "<b>Added 2026-12-30, at your word:</b> an Online mark in the same place as the Offline one, so the top always says where translations are made.",
         ASK + "a click on the mark opens the choice, online or offline. Today a click on Offline opens the languages; that is now in the same menu.",
         "The line under an offline result stays as approved.",
         "New: Translate online in the question about a missing language, for this one text.",
         "<b>Added 2026-12-30, at your word:</b> Auto Detect works offline (the last three screens). Today Glate assumes the language you chose last, or asks you to choose one.",
-        "The language is found on this computer. When a text is too short to tell, Glate asks and never guesses."]),
+        "The language is found on this computer. When a text is too short to tell, Glate asks and never guesses.",
+        PRO_LABEL]),
     ("errors", "error.html", "When something fails", "Google limits requests, no internet, reading aloud", [
         ASK + "today every failure opens a window over the app. Here the reason stands where the translation would be, with Try again, and nothing has to be closed.",
         "Translate offline shows when both languages are downloaded, or offers the download."]),
@@ -32,14 +36,16 @@ PAGES = [
         "One list with both languages in a row, instead of two lists and two boxes that repeat the chosen line. Copy and read are on the line itself."]),
     ("share", "", "Share or export", "Email, link, audio, text file", [
         "Each way to share is a row that says what it does. What happened shows on the same row instead of in a box at the bottom.",
-        "The link row says that anyone with the link can read the text."]),
+        "The link row says that anyone with the link can read the text.",
+        PRO_LABEL]),
     ("languages", "", "Offline languages", "Download, update, remove", [
         "The same list, with sizes, progress in MB, and an Update button. Today an update can only be had by removing the language first."]),
     ("settings", "settings.html", "Settings", "Translation, Quick Translate, Appearance, General", [
         "The shared Settings sheet: pages at the left, search, changes saved at once.",
         "New: a reading voice for each language (GitHub #6). One voice for every language, then exceptions you add.",
         "New: Size of text and controls, as in every Ktechpit app.",
-        "On a processor without SSE4.1 offline translation is shown switched off, with the reason."]),
+        "On a processor without SSE4.1 offline translation is shown switched off, with the reason.",
+        PRO_LABEL]),
     ("menus", "help-menu.html", "Menus", "Main menu and tray menu", [
         "One main menu in place of four buttons and the Help menu."]),
     ("account", "plans.html", "Account and Pro", "Trial, Free, Pro, what Pro adds, the questions", [
@@ -48,6 +54,7 @@ PAGES = [
     ("tour", "", "Welcome tour", "What Glate can do, on one sheet", [
         "Today the tour is nine slides that turn by themselves, with pictures of the old window. Here it is one sheet with five things Glate does.",
         ASK + "one sheet instead of slides. Each line has a button that goes to the place itself, and there are no pictures that grow old.",
+        PRO_LABEL,
         "Your name, Donate and the other apps stay in About, as in every Ktechpit app."]),
     ("about", "about.html", "About, What's new, Report a problem, Shortcuts", "The sheets every Ktechpit app shares", [
         "The shared sheets. Credits and licences open from About.",

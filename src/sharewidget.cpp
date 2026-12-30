@@ -51,7 +51,8 @@ Share::Share(const QString &text, const QString &langCode, QWidget *parent)
   rows->addWidget(m_link);
   m_audio = new ListRow(tr("Export as audio..."), m_rows);
   m_audio->setLeadingIcon(QStringLiteral("audio-lines"));
-  m_audio->setTitleMark(proMark());
+  if (LicenseService::instance()->showsProLabel())
+    m_audio->setTitleMark(proMark());
   m_audio->setNote(tr("An MP3, WAV, FLAC or M4A file of the text read aloud."));
   m_audio->setClickable(true);
   m_audio->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, 16));
@@ -194,7 +195,8 @@ void Share::showLink() {
     row->addAction(again);
   } else {
     ListRow *row = renew(&m_link, QStringLiteral("link"), tr("Create a link"));
-    row->setTitleMark(proMark());
+    if (LicenseService::instance()->showsProLabel())
+      row->setTitleMark(proMark());
     row->setNote(tr("Puts the text on paste.rs, where anyone with the link can read it."));
     row->setClickable(true);
     row->addAction(new Icon(QStringLiteral("chevron-right"), Tone::Muted, 16));

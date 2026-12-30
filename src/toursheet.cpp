@@ -1,5 +1,7 @@
 #include "toursheet.h"
 
+#include "licenseservice.h"
+
 #include <QPushButton>
 #include <QVBoxLayout>
 
@@ -39,7 +41,8 @@ TourSheet::TourSheet(const GlobalShortcut *shortcut, bool typed, bool offline, Q
                 tr("Download a language once. The mark at the top switches between online and "
                    "offline."),
                 tr("Languages..."));
-    m_last->setTitleMark(proMark());
+    if (LicenseService::instance()->showsProLabel())
+      m_last->setTitleMark(proMark());
     connect(languages, &QPushButton::clicked, this, &TourSheet::languagesRequested);
   }
 

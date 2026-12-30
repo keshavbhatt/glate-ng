@@ -1088,6 +1088,7 @@ void MainWindow::onLicenseStatusUpdated(
                                       : "Free");
     m_licenseKnown = true;
     refreshMark();
+    updateWelcomeCard();
     if (!m_pendingOfflineText.isNull()) {
         const QString pending = std::exchange(m_pendingOfflineText, QString());
         setWorking(false);
@@ -1471,12 +1472,12 @@ void MainWindow::buildMenus() {
     mode->setCheckable(true);
     group->addAction(mode);
   }
-  tk::ui::setProMark(offline, true);
   offline->setVisible(glate::offline::TranslationEngine::isAvailable());
   modes->addSeparator();
   item(modes, "languages", tr("Offline languages..."), [this] { showOfflineLanguages(); });
   connect(ui->mark, &QAbstractButton::clicked, this, [this, modes, online, offline] {
     (ui->mark->mode() == ModeMark::Mode::Offline ? offline : online)->setChecked(true);
+    tk::ui::setProMark(offline, LicenseService::instance()->showsProLabel());
     modes->popup(ui->mark->mapToGlobal(QPoint(0, ui->mark->height() + tk::ui::gap::tight())));
   });
 }
@@ -1506,6 +1507,10 @@ void MainWindow::updateWelcomeCard() {
     ui->showState(m_welcome);
   } else if (!wanted && m_welcome != nullptr && ui->state() == m_welcome) {
     ui->clearState();
+  }
+  if (m_welcome != nullptr) {
+    if (auto *label = m_welcome->findChild<QWidget *>(QStringLiteral("proMark")))
+      label->setVisible(LicenseService::instance()->showsProLabel());
   }
 }
 

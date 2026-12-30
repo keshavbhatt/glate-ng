@@ -7,7 +7,9 @@
   d.BRANDS.glate = ["Glate", "#1C71D8", "#62A0EA"];
   d.state.brand = "glate";
   const q = new URLSearchParams(location.search);
-  const view = { scale: q.get("scale") || "100", win: q.get("win") || "1100" };
+  const view = { scale: q.get("scale") || "100", win: q.get("win") || "1100", plan: q.get("plan") || "trial" };
+  const free = () => view.plan === "free"; // the Pro label is for people on Free only
+  const PRO = () => (free() ? d.pro() : "");
   const W = () => (view.win === "1024" ? [1024, 640] : [1100, 680]);
   const K = n => `calc(${n}px * var(--k))`;
   const scaleNow = () => Math.min(Math.max(+d.state.size, 10) / 10 * (+view.scale / 100), 1.6);
@@ -44,7 +46,7 @@
   const done = (o = {}) => main(Object.assign({ text: EN, result: FR }, o));
   const over = s => () => done({ sheet: s });
   const FIRST = () => `<div class="k-empty"><span class="t-heading">Welcome to Glate</span><p>Translate text and listen to it, online or on this computer.</p>
-    <div class="gl-steps"><div>${I("type")}<span>Type or paste on the left, then press ${d.kbd("Shift+Enter")} or the arrow.</span></div><div>${I("arrow-left-right")}<span>Pick both languages under the texts. The button between them swaps the two.</span></div><div>${I("laptop")}<span>Download a language in Settings to translate it without internet. ${d.pro()}</span></div></div>
+    <div class="gl-steps"><div>${I("type")}<span>Type or paste on the left, then press ${d.kbd("Shift+Enter")} or the arrow.</span></div><div>${I("arrow-left-right")}<span>Pick both languages under the texts. The button between them swaps the two.</span></div><div>${I("laptop")}<span>Download a language in Settings to translate it without internet. ${PRO()}</span></div></div>
     <div class="acts">${B("Take the tour", { icon: "sparkles" })}</div></div>`;
   const LIMIT = { kind: "bad", icon: "circle-alert", title: "Google is limiting requests", text: "Google refuses new translations from this computer for now. Try again in a few minutes, or translate offline." };
   const bad = (title, text, actions) => d.empty({ kind: "bad", icon: "circle-alert", title, text, actions });
@@ -78,7 +80,7 @@
 
   /* ---- share and audio ---- */
   function share(state = "") {
-    const act = (icon, title, sub, o = {}) => d.row({ icon, title, sub, subBusy: o.busy, busy: o.busy ? 1 : 0, subKind: o.kind, badge: o.pro ? d.pro() : "", actions: o.actions || I("chevron-right") });
+    const act = (icon, title, sub, o = {}) => d.row({ icon, title, sub, subBusy: o.busy, busy: o.busy ? 1 : 0, subKind: o.kind, badge: o.pro ? PRO() : "", actions: o.actions || I("chevron-right") });
     return d.sheet({ title: "Share or export", w: K(520), body: d.field({ label: "Text to share", area: 1, state: "rest gl-tall", value: FR, help: "You can change it here before you share it." })
       + `<div class="k-list" style="margin:0 calc(-1 * var(--pad-row))">${act("mail", "Send by email", "Opens your mail app with the text in it.")}`
       + (state === "busy" ? act("link", "Create a link", "", { busy: "Uploading to paste.rs...", actions: B("Cancel", { size: "sm" }) })
@@ -126,7 +128,7 @@
   const voices = many => sec("Reading voices", setRow("Every language", "Reads each text in its own language.", vox("Female"))
     + (many ? [["Polish", "Male"], ["Portuguese", "Brazilian, female"]].map(([l, v]) => setRow(l, "", vox(v) + B("", { kind: "flat", icon: "x", tip: `${l}: read with the voice for every language` }))).join("") : "")
     + `<span>${B("Add a language...", { icon: "plus", size: "sm", tip: "Choose another voice for one language" })}</span>`);
-  const translationPage = (o = {}) => sec("Offline", d.sw("Translate offline", !!o.on, o.cpu ? { sub: "This computer's processor is too old for offline translation. It needs SSE4.1.", state: "disabled" } : { pro: 1, sub: "On this computer, with the languages you downloaded." })
+  const translationPage = (o = {}) => sec("Offline", d.sw("Translate offline", !!o.on, o.cpu ? { sub: "This computer's processor is too old for offline translation. It needs SSE4.1.", state: "disabled" } : { pro: free(), sub: "On this computer, with the languages you downloaded." })
     + (o.cpu ? "" : setRow("Offline languages", o.on ? "French and German, 65 MB" : "None downloaded", B("Manage...", { tip: "Download and remove languages" })))) + voices(o.voices);
   const caps = ks => `<span class="k-hstack" style="gap:var(--gap-small);flex:none">${ks.map(d.kbd).join("")}</span>`;
   const quickPage = (state = "set") => sec("From any app", d.sw("Translate the selected text", state !== "off", { sub: "Select text anywhere, then press the keys." })
@@ -166,7 +168,7 @@
 
   /* ---- the welcome tour ---- */
   const tour = (o = {}) => {
-    const step = (icon, title, sub, act, pro) => d.row({ icon, title, sub, wrap: 1, badge: pro ? d.pro() : "", actions: act ? B(act, { size: "sm" }) : "" });
+    const step = (icon, title, sub, act, pro) => d.row({ icon, title, sub, wrap: 1, badge: pro ? PRO() : "", actions: act ? B(act, { size: "sm" }) : "" });
     return d.sheet({ title: "What Glate can do", w: K(560), body: `<div class="k-list" style="margin:0 calc(-1 * var(--pad-row))">${[
       step("languages", "Translate a text", "Type or paste it, then press the arrow or Shift+Enter. Glate finds the language by itself.", o.typed ? "" : "Try an example"),
       step("keyboard", "Translate from any app", o.nokey ? "Select text anywhere, then press the keys you choose for it." : "Select text anywhere, then press Ctrl+Shift+Space.", o.nokey ? "Choose keys..." : "Change keys..."),
@@ -180,7 +182,7 @@
   const SCREENS = {
     main: () => [["A translation", "", () => done()], ["The first start", "", () => main({ from: "Auto Detect", html: FIRST(), focus: 1 })], ["Empty, later", "The arrow waits for text.", () => main({ from: "Auto Detect" })], ["Translating", "The last translation stays, paler, until the new one is there.", () => done({ working: 1, old: 1 })],
       ["Reading aloud", "", () => done({ reading: 2 })], ["Copied", "", () => done({ toast: d.toast("Translation copied") })], ["Text over the limit", "Today the end of the text is cut off without a word.", () => main({ text: EN, over: 5000, note: d.note("warn", "Glate translates 5,000 characters at a time. The last 214 were left out.", { action: "Put the rest in next" }) })]],
-    offline: () => [["Online", "", () => done()], ["The mark opens the choice", "", () => done({ pillOpen: 1, pop: pop(".gl-pill", d.menu([{ t: "Translate online", on: 1, key: "Google" }, { t: "Translate offline", icon: "laptop", pro: 1, key: "This computer" }, "-", { t: "Offline languages...", icon: "languages" }]), 1) })], ["Offline mode on", "", () => done({ offline: 1, caption: d.line("", "Translated on this computer", { icon: "laptop" }) })], ["Google refuses, the languages are here", "Translated on this computer without asking, as today.", () => done({ caption: d.line("", "Google is limiting requests, so this was translated on this computer", { icon: "laptop" }) })],
+    offline: () => [["Online", "", () => done()], ["The mark opens the choice", "", () => done({ pillOpen: 1, pop: pop(".gl-pill", d.menu([{ t: "Translate online", on: 1, key: "Google" }, { t: "Translate offline", icon: "laptop", pro: free(), key: "This computer" }, "-", { t: "Offline languages...", icon: "languages" }]), 1) })], ["Offline mode on", "", () => done({ offline: 1, caption: d.line("", "Translated on this computer", { icon: "laptop" }) })], ["Google refuses, the languages are here", "Translated on this computer without asking, as today.", () => done({ caption: d.line("", "Google is limiting requests, so this was translated on this computer", { icon: "laptop" }) })],
       ["A language is missing", "", () => main({ text: EN, offline: 1, to: "Japanese", sheet: needAsk() })], ["Auto Detect offline: the language is found", "The box under the text names it, so a wrong guess is seen and can be changed there.", () => done({ offline: 1, from: "English (detected)", caption: d.line("", "Translated on this computer", { icon: "laptop" }) })],
       ["Auto Detect offline: too short to be sure", "Glate asks instead of guessing. One press translates.", () => main({ text: "Taxi", offline: 1, from: "Auto Detect", html: d.empty({ icon: "languages", title: "Which language is this?", text: "The text is too short to tell. Choose one, or write a little more.", actions: ["English", "French", "German"].map(t => B(t)).join("") + B("Another...", { kind: "flat", tip: "Opens the list of languages under your text" }) }) })],
       ["Auto Detect offline: found, but not downloaded", "", () => main({ text: "Muzeum otwiera się o dziewiątej.\nBilety są sprzedawane przy wejściu.", offline: 1, from: "Polish (detected)", to: "English", sheet: needAsk("Polish", "This looks like Polish. Polish to English needs one download of 32 MB.") })]],
@@ -218,7 +220,8 @@
       <span><b>Theme</b>${radios("theme", [["both", "both"], ["light", "light"], ["dark", "dark"]], S.theme)}</span>
       <span><b>Desktop text</b>${radios("size", [["10", "10 pt"], ["11", "11 pt"], ["13", "13 pt"]], S.size)}</span>
       <span><b>Size of text and controls</b>${radios("scale", [["100", "100%"], ["110", "110%"], ["125", "125%"], ["150", "150%"]], view.scale)}</span>
-      <span><b>Window</b>${radios("win", [["1100", "1100 by 680"], ["1024", "1024 by 640"]], view.win)}</span></div>
+      <span><b>Window</b>${radios("win", [["1100", "1100 by 680"], ["1024", "1024 by 640"]], view.win)}</span>
+      <span><b>Plan</b>${radios("plan", [["trial", "first 15 days, or Pro"], ["free", "Free"]], view.plan)}</span></div>
       <div class="pg"><h1>${esc(o.title)}${o.approved ? `<span class="gl-mark ok">Approved ${o.approved}</span>` : `<span class="gl-mark">Unapproved</span>`}</h1>
       <ol class="gl-notes">${o.notes.map(n => `<li>${n}</li>`).join("")}</ol><div id="ds-root"></div></div>`;
     const draw = () => {

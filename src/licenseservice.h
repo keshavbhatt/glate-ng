@@ -39,8 +39,15 @@ public:
 
     static constexpr int kFreeTierDailyTtsLimit = 6;
 
-    void setHasPaidAccess(bool hasPaidAccess) { m_hasPaidAccess = hasPaidAccess; }
+    void setHasPaidAccess(bool hasPaidAccess)
+    {
+        m_hasPaidAccess = hasPaidAccess;
+        m_known = true;
+    }
     [[nodiscard]] bool hasPaidAccess() const { return m_hasPaidAccess; }
+    /// Whether features of Pro carry their label: only on Free, never in the trial, once Pro is
+    /// bought, or before the answer is known.
+    [[nodiscard]] bool showsProLabel() const { return m_known && !m_hasPaidAccess; }
     /// Where the readings of the day are counted, instead of plain QSettings.
     void setAccountManager(AccountLicenseManager *manager) { m_accountManager = manager; }
 
@@ -54,5 +61,6 @@ private:
     void incrementTtsPlays() const;
 
     bool m_hasPaidAccess = false;
+    bool m_known = false;
     AccountLicenseManager *m_accountManager = nullptr;
 };
