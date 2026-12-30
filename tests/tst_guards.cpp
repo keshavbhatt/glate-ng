@@ -265,6 +265,19 @@ private:
     {
         auto* view = m_window->findChild<MainView*>();
         check(m_window.get(), QStringLiteral("main-first"));
+        for (const QAbstractButton* button : std::initializer_list<const QAbstractButton*>{
+                 view->history,
+                 view->lineByline,
+                 view->switch_lang,
+                 view->paste,
+                 view->clear,
+                 view->copy,
+                 view->share,
+             }) {
+            if (button->shortcut().isEmpty()) {
+                m_faults << QStringLiteral("%1: %2 has lost its keys").arg(m_where, button->objectName());
+            }
+        }
         view->src1->setPlainText(source());
         view->clearState();
         view->src2->setPlainText(result());

@@ -418,8 +418,11 @@ void MainView::fold() {
     showCount();
   }
   mark->setFolded(tight);
-  for (QPushButton *button : {lineByline, history})
+  for (QPushButton *button : {lineByline, history}) {
+    const QKeySequence keys = button->shortcut(); // setText() drops it
     button->setText(tight ? QString() : button->property("words").toString());
+    button->setShortcut(keys);
+  }
   // Large text on a small screen: the languages take what the tools on both sides leave.
   const auto widthOf = [](const QWidget *part) { return part->sizeHint().width(); };
   const int sides = 2 * std::max(widthOf(history) + widthOf(lineByline), widthOf(mark) + widthOf(menu));
