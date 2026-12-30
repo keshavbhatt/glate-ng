@@ -1,91 +1,109 @@
-# Glate - Translator and Text-to-Speech for Desktop
+<p align="center"><img src="dist/screenshots/banner.png" alt="Glate, a desktop translator that works online and offline"></p>
 
-![Glate: translator, online and offline, with text to speech](dist/screenshots/banner.png)
+# Glate: translator for Linux, online and offline, with text to speech
 
-Glate is a fast desktop translator with built-in text-to-speech, history, and sharing tools.
-It translates online, or offline on your own computer with downloadable language models.
+Glate is a translator for the Linux desktop. Translate text between more than 100 languages online,
+or in nearly 60 languages offline, on your own computer and without internet. Hear the text and its
+translation read aloud, save the speech as an audio file, and translate the text you select in any
+app with a keyboard shortcut.
 
-<p>
-  <a href="https://snapcraft.io/glate"><img src="screenshots/badges/snap-store.png" alt="Get it from the Snap Store" height="56"></a>
-  <a href="https://flathub.org/apps/com.ktechpit.glate"><img src="screenshots/badges/flathub.png" alt="Get it on Flathub" height="56"></a>
-  <a href="https://aur.archlinux.org/packages/glate"><img src="screenshots/badges/aur.png" alt="Get it from the AUR" height="56"></a>
+<p align="center">
+  <a href="https://snapcraft.io/glate"><img src="dist/screenshots/badges/snap-store.png" alt="Get it from the Snap Store" height="56"></a>
+  <a href="https://flathub.org/apps/com.ktechpit.glate"><img src="dist/screenshots/badges/flathub.png" alt="Get it on Flathub" height="56"></a>
+  <a href="https://aur.archlinux.org/packages/glate"><img src="dist/screenshots/badges/aur.png" alt="Get it from the AUR" height="56"></a>
 </p>
 
-## Features
+<!-- screenshots:lead:begin -->
+![Translate between 100+ languages](dist/screenshots/store/01-translate.png)
 
-- Translate between 100+ languages
-- Offline mode: download a language once and translate without internet; your text never
-  leaves your device (Pro)
-- Line-by-line translation view for structured text
-- Text-to-speech playback with voice and gender options
-- Export speech to audio formats with advanced controls
-- Translation history with search, quick copy, and text export
-- Share translations by email, a share link, or a text file
-- Report a bug from the Help menu, with the system details filled in
-- Global quick-translate hotkey on X11/XWayland
-- Light and dark appearance, two themes, your accent colour
-- Interface in English, German, French, Brazilian Portuguese and Italian
-
-## Screenshots
-
-![Translate between 100+ languages](screenshots/00-hero.png)
-![Translate offline, privately](screenshots/01-offline.png)
-![Nearly 60 languages offline](screenshots/02-languages.png)
-![Check it line by line](screenshots/03-linebyline.png)
-![Every translation, kept](screenshots/04-history.png)
-![Share it, or listen to it](screenshots/05-share.png)
-![Make it yours](screenshots/06-settings.png)
-
-An older video tour of Glate is on [YouTube](https://www.youtube.com/watch?v=FxTDqcIgk7g).
+<p align="center">The text and its translation side by side: online in more than 100 languages, with the language detected for you.</p>
+<!-- screenshots:lead:end -->
 
 ## Install
 
-### Flathub
-
-```bash
-flatpak install flathub com.ktechpit.glate
-```
-
 ### Snap Store
 
-```bash
+On any Linux distribution with [snap](https://snapcraft.io/docs/installing-snapd):
+
+```sh
 sudo snap install glate
 ```
 
-Every change on `main` is published to the `edge` channel and every release to `stable`;
-`sudo snap install glate --edge` tries the newest build.
+To try the newest build before it is released:
+
+```sh
+sudo snap install glate --edge     # or, when already installed:
+sudo snap refresh glate --edge
+```
+
+### Flathub
+
+```sh
+flatpak install flathub com.ktechpit.glate
+```
 
 ### Arch Linux (AUR)
 
-```bash
-yay -S glate      # or: paru -S glate
+```sh
+yay -S glate      # or another AUR helper
 ```
 
-### Windows
+## Features
 
-There is no prebuilt Windows download; Glate builds on Windows from source (see below).
+- **Online translator** for more than 100 languages, up to 5,000 characters at a time, with
+  language detection.
+- **Offline translator** for nearly 60 languages: download a language once and translate without
+  internet. The text stays on your computer.
+- **Line by line** view that sets each line beside its translation, for checking a text or
+  learning a language.
+- **Text to speech:** hear the text, its translation or the part you select, and choose the voice.
+- **Speech to a file:** save what is read aloud as MP3, WAV, FLAC or M4A.
+- **Quick Translate:** select text in any app and press a shortcut to translate it.
+- **History** with search, to open or remove earlier translations.
+- **Share** a translation by email or as a link, or save it as a text file.
+- **On your desktop:** a tray icon, a light and a dark look that can follow the system, and an
+  interface in English, German, French, Italian and Brazilian Portuguese.
+
+<!-- screenshots:begin -->
+| | |
+|---|---|
+| ![Translate without internet](dist/screenshots/store/02-offline.png)<br>Offline translation runs on your own computer, in nearly 60 languages, and says so under the result. | ![Check it line by line](dist/screenshots/store/03-line-by-line.png)<br>Line by line: each line next to its translation, to copy or hear on its own, useful for checking a text or learning a language. |
+| ![Only the languages you need](dist/screenshots/store/04-languages.png)<br>Offline languages: download the ones you need, see their size and remove them again. | ![Every translation, kept](dist/screenshots/store/05-history.png)<br>The translation history, with search: open an earlier translation again, or remove it. |
+| ![Share it, or save it as audio](dist/screenshots/store/06-share.png)<br>Share a translation by email or as a link, or save it as a text file or as speech in an MP3, WAV, FLAC or M4A file. | ![Set up your way](dist/screenshots/store/07-settings.png)<br>Settings: offline translation, a reading voice for every language, the keys of Quick Translate and the light or dark look. |
+<!-- screenshots:end -->
 
 ## Offline translation
 
-With offline mode on (Settings, "Translate offline"), Glate translates on your computer with
-Mozilla's Firefox translation models and its translation engine, so nothing you translate leaves your
-device. No model ships with the app: open "Manage languages..." and download the languages you
-need. Each language covers both directions to and from English: 40 to 100 MB, most about 70 MB.
-Pairs without English, such as German to French, go through English.
+Glate translates offline with the translation models of Mozilla's Firefox. None ship with the app:
+turn on "Translate offline" in Settings, press "Manage..." and download the languages you need.
 
-- Nearly 60 languages are available offline; the online service covers 100+.
-- Choose the source language yourself: detecting it needs the online service.
-- Models come from this repository's
-  [`models` release](https://github.com/keshavbhatt/glate-ng/releases/tag/models), mirrored
-  unchanged from Mozilla, and every file is checked against its SHA-256 before it is used.
-- Offline mode is part of Glate Pro.
+- Each language covers both directions to and from English, in 40 to 100 MB. Pairs without
+  English, such as German to French, go through English and need both languages.
+- The models come from this repository's
+  [`models` release](https://github.com/keshavbhatt/glate-ng/releases/tag/models), unchanged from
+  Mozilla, and every file is checked before it is used.
+- Reading aloud needs the internet, in offline mode too.
+
+## Quick Translate
+
+Select text in any app and press Ctrl+Shift+Space; the keys can be changed in Settings. On Wayland
+the desktop owns such shortcuts and may ask once to allow it (KDE Plasma, GNOME 48 and later,
+Hyprland). On a desktop without that service, add a shortcut in its own settings that runs
+`glate --quick-translate`.
+
+## Help
+
+- An older [video tour](https://www.youtube.com/watch?v=FxTDqcIgk7g) of Glate.
+- [What changed](https://github.com/keshavbhatt/glate-ng/releases) in each version.
+- Found a bug or miss something? [Open an issue](https://github.com/keshavbhatt/glate-ng/issues),
+  or use "Report a problem" in About, which fills in the system details.
 
 ## Build from source
 
 Glate needs Qt 6.10 or later (Core, Gui, Widgets, Network, Multimedia, LinguistTools),
 CMake 3.25, a C++20 compiler, git, and on Linux X11/xcb and PCRE2 development files. The first
-configure fetches Mozilla's translation engine (pinned in `cmake/FetchTranslationsEngine.cmake`)
-into `third_party/translations`; it builds with the app.
+configure fetches Mozilla's translation engine and the CLD2 language detector into `third_party/`,
+at the versions pinned in `cmake/`; they build with the app.
 
 ```bash
 cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
@@ -115,11 +133,11 @@ scripts/dev-run.sh
 
 The offline translation tests use real models; install them once with
 `python3 tools/models/models.py install third_party/test-models en-de de-en`.
-`make screenshots` remakes the images in `screenshots/`.
+`make screenshots` retakes the pictures in `dist/screenshots/store/`.
 
-## Packaging
+### Packages
 
-### Snap
+#### Snap
 
 ```bash
 snapcraft
@@ -128,7 +146,7 @@ snapcraft
 The snap version is derived from the CMake project version during the build. Releases are
 tag based: see `.github/RELEASE.md`.
 
-### Flatpak
+#### Flatpak
 
 The Flathub package ([flathub/com.ktechpit.glate](https://github.com/flathub/com.ktechpit.glate))
 builds from a release tag of this repository, with Mozilla's engine as pinned source archives
@@ -138,9 +156,9 @@ builds from a release tag of this repository, with Mozilla's engine as pinned so
 ./build-flatpak.sh
 ```
 
-This creates a versioned bundle like `glate-4.5.0.flatpak`.
+This creates a versioned bundle like `glate-<version>.flatpak`.
 
-### Windows
+#### Windows
 
 ```bash
 cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -149,14 +167,6 @@ cpack --config build-release/src/CPackConfig.cmake
 ```
 
 Windows packaging output is generated through NSIS/ZIP via CPack.
-
-## Quick Translate shortcut
-
-Select text in any app and press the Quick Translate shortcut (Ctrl+Shift+Space by default) to
-translate it. On X11 and Windows Glate grabs the key itself. On Wayland the desktop owns global
-keys: Glate asks for the shortcut through the desktop's GlobalShortcuts service (KDE Plasma,
-GNOME 48 and later, Hyprland), which may ask once to allow it. On a desktop without that service,
-add a custom shortcut in its settings that runs `glate --quick-translate`.
 
 ## Contributing
 
@@ -168,7 +178,7 @@ sending a change. New code follows `.clang-format` and `.clang-tidy`; decisions 
 
 [Alan Pope](https://github.com/popey) of [Canonical](https://github.com/canonical) helped decide the app name.
 Offline translation uses Mozilla's [translation engine and models](https://github.com/mozilla/translations)
-(MPL-2.0).
+(MPL-2.0), and its offline language detection uses [CLD2](https://github.com/CLD2Owners/cld2) (Apache-2.0).
 
 ## Licence
 

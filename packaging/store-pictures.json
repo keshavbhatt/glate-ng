@@ -3,11 +3,71 @@
     [
       "bash",
       "scripts/banner-grabs.sh"
+    ],
+    [
+      "bash",
+      "scripts/store-grabs.sh"
     ]
   ],
   "watch": [
     "src",
     "modules"
+  ],
+  "grabs": "dist/screenshots/store",
+  "colours": {
+    "stage": "#0e1a2e",
+    "glow": "#3584e4",
+    "glow_alpha": 50,
+    "text": "#ffffff",
+    "accent": "#7ab0ff"
+  },
+  "fonts": {
+    "bold": "Noto Sans:bold",
+    "regular": "Noto Sans"
+  },
+  "shots": [
+    {
+      "grab": "01-translate",
+      "headline": "Translate between 100+ languages",
+      "line": "Your text and its translation, side by side",
+      "caption": "The text and its translation side by side: online in more than 100 languages, with the language detected for you."
+    },
+    {
+      "grab": "02-offline",
+      "headline": "Translate without internet",
+      "line": "On your own computer, in nearly 60 languages",
+      "caption": "Offline translation runs on your own computer, in nearly 60 languages, and says so under the result."
+    },
+    {
+      "grab": "03-line-by-line",
+      "headline": "Check it line by line",
+      "line": "Every line beside its translation, to copy or hear",
+      "caption": "Line by line: each line next to its translation, to copy or hear on its own, useful for checking a text or learning a language."
+    },
+    {
+      "grab": "04-languages",
+      "headline": "Only the languages you need",
+      "line": "Download a language once, remove it whenever you like",
+      "caption": "Offline languages: download the ones you need, see their size and remove them again."
+    },
+    {
+      "grab": "05-history",
+      "headline": "Every translation, kept",
+      "line": "Search what you translated before and open it again",
+      "caption": "The translation history, with search: open an earlier translation again, or remove it."
+    },
+    {
+      "grab": "06-share",
+      "headline": "Share it, or save it as audio",
+      "line": "By email, as a link, an audio file or a text file",
+      "caption": "Share a translation by email or as a link, or save it as a text file or as speech in an MP3, WAV, FLAC or M4A file."
+    },
+    {
+      "grab": "07-settings",
+      "headline": "Set up your way",
+      "line": "Voices for reading aloud, shortcut keys, light or dark",
+      "caption": "Settings: offline translation, a reading voice for every language, the keys of Quick Translate and the light or dark look."
+    }
   ],
   "banner": {
     "icon": "icons/icon-512.png",
@@ -105,5 +165,9 @@
         "shadow": true
       }
     }
+  },
+  "readme": {
+    "path": "README.md",
+    "images": "dist/screenshots/store"
   }
 }
