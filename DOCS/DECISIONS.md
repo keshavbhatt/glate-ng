@@ -238,3 +238,20 @@ address without its query.
 working too; offline translation does not depend on them. The Chrome version in
 `Request::userAgent()` is raised with releases. `tst_request` covers the order and the limits
 against a local server.
+
+## ADR-013: The offline engine is a library loaded at run time (2026-12-30)
+
+**Context.** Glate 4.6 crashed at the start with "Illegal instruction" on processors without
+SSE4.1, such as the AMD Phenom (Backlane #340). Mozilla's engine was linked into the program and
+is compiled for SSE4.1 throughout, so its start-up code ran before anything could check. Building
+the engine for older processors would mean patching marian's own flags at every update.
+
+**Decision.** The engine is built as `glate-offline-engine.so`, installed in `lib/glate`
+(on Windows beside the program), and loaded with the first offline translation.
+`EngineInterface.h` is all the two share: standard types and one exported function.
+`TranslationEngine` checks the processor first; without SSE4.1 and POPCNT, or without the
+library, offline translation is not offered and everything else works.
+
+**Consequences.** Glate itself needs only what Qt needs. The engine keeps its flags and its speed.
+Packages must carry the library; `tst_offline_translator` fails when a build with the engine does
+not find it.

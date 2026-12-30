@@ -6,6 +6,7 @@ option(GLATE_OFFLINE_ENGINE "Build Mozilla's translation engine for offline mode
 qt_add_library(offline_translation STATIC
     EngineConfig.cpp
     EngineConfig.h
+    EngineInterface.h
     Languages.cpp
     Languages.h
     ModelCatalog.cpp
@@ -46,16 +47,31 @@ endif()
 
 if(GLATE_OFFLINE_ENGINE)
     include(FetchTranslationsEngine)
-    # Only TranslationEngine.cpp sees the engine's headers; they are not
-    # warning-clean, so they come in as system headers.
-    target_link_libraries(offline_translation PRIVATE glate::translations_engine)
-    target_compile_definitions(offline_translation PUBLIC GLATE_HAVE_TRANSLATIONS_ENGINE)
-    # The engine's headers (marian's bundled spdlog) use constructor forms that
-    # C++20 removed; GCC 13, as on Ubuntu 24.04 and core24, rejects them. The one
-    # file that includes them builds as C++17.
-    if(MSVC)
-        set_source_files_properties(TranslationEngine.cpp PROPERTIES COMPILE_OPTIONS "/std:c++17")
+    # A library of its own, loaded at run time: the engine needs a newer processor
+    # than Glate does (ADR-013).
+    add_library(glate_offline_engine MODULE EngineLibrary.cpp EngineInterface.h)
+    set_target_properties(glate_offline_engine PROPERTIES
+        PREFIX ""
+        OUTPUT_NAME glate-offline-engine
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib/glate"
+        # The engine's headers (marian's bundled spdlog) use constructor forms that
+        # C++20 removed; GCC 13, as on Ubuntu 24.04 and core24, rejects them.
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+    )
+    glate_set_warnings(glate_offline_engine)
+    # Not warning-clean, so its headers come in as system headers.
+    target_link_libraries(glate_offline_engine PRIVATE glate::translations_engine)
+    if(UNIX AND NOT APPLE)
+        # Its bundled protobuf and zlib stay inside.
+        target_link_options(glate_offline_engine PRIVATE "LINKER:--exclude-libs,ALL" "LINKER:-Bsymbolic")
+    endif()
+    add_dependencies(offline_translation glate_offline_engine)
+    if(WIN32)
+        install(TARGETS glate_offline_engine LIBRARY DESTINATION bin)
     else()
-        set_source_files_properties(TranslationEngine.cpp PROPERTIES COMPILE_OPTIONS "-std=c++17")
+        install(TARGETS glate_offline_engine LIBRARY DESTINATION lib/glate)
     endif()
 endif()

@@ -152,6 +152,8 @@ endif()
 
 # The engine still declares cmake_minimum_required below 3.5.
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+# It ends up in a library that is loaded at run time (ADR-013).
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(_glate_saved_tidy "${CMAKE_CXX_CLANG_TIDY}")
 set(CMAKE_CXX_CLANG_TIDY "")
 add_subdirectory("${GLATE_ENGINE_SOURCE_DIR}/inference" "${CMAKE_BINARY_DIR}/translations-engine" EXCLUDE_FROM_ALL SYSTEM)

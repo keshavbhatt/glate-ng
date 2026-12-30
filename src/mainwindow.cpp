@@ -1565,7 +1565,10 @@ QStringList MainWindow::diagnosticsLines() const {
   const bool engine = glate::offline::TranslationEngine::isAvailable();
   return {
       QStringLiteral("Offline engine: %1, mode %2, %3 language(s)%4")
-          .arg(engine ? QStringLiteral("available") : QStringLiteral("not built"),
+          .arg(engine ? QStringLiteral("available")
+               : glate::offline::TranslationEngine::processorCanRunEngine()
+                   ? QStringLiteral("not built")
+                   : QStringLiteral("not supported by this processor"),
                offlineModeEnabled() ? QStringLiteral("on") : QStringLiteral("off"))
           .arg(languages.size())
           .arg(languages.isEmpty() ? QString()

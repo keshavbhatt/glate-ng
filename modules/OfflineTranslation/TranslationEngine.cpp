@@ -1,65 +1,57 @@
-// Built as C++17 (modules/OfflineTranslation/CMakeLists.txt): the engine's
-// headers do not compile as C++20 on GCC 13, so no C++20 features in this file.
 #include "TranslationEngine.h"
 
-#ifdef GLATE_HAVE_TRANSLATIONS_ENGINE
 #include "EngineConfig.h"
-#include "common/logging.h"
-#include "translator/parser.h"
-#include "translator/response_options.h"
-#include "translator/service.h"
-#endif
+#include "EngineInterface.h"
 
-#include <exception>
-#include <string>
-#include <utility>
-#include <vector>
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <QLibrary>
+
+using namespace Qt::StringLiterals;
 
 namespace glate::offline {
 
-#ifdef GLATE_HAVE_TRANSLATIONS_ENGINE
-
-namespace bergamot = marian::bergamot;
-
 namespace {
-constexpr qsizetype kLoadedModelLimit = 4;
+
+// Beside the program's folder, both installed (bin, lib/glate) and in a build
+// folder (src or tests, lib/glate).
+QString libraryPath()
+{
+#ifdef Q_OS_WIN
+    const QString name = u"/glate-offline-engine.dll"_s;
+    const QString beside = QCoreApplication::applicationDirPath() + name;
+    if (QFileInfo::exists(beside)) {
+        return beside;
+    }
+    return QCoreApplication::applicationDirPath() + u"/../lib/glate"_s + name;
+#else
+    return QCoreApplication::applicationDirPath() + u"/../lib/glate/glate-offline-engine.so"_s;
+#endif
+}
+
 } // namespace
 
 struct TranslationEngine::Private
 {
-    struct Loaded
-    {
-        QString key; // id plus version, so an updated model is reloaded
-        std::shared_ptr<bergamot::TranslationModel> model;
-    };
+    std::unique_ptr<EngineInterface> engine;
 
-    Private()
-        : service(bergamot::BlockingService::Config{})
+    // Loaded with the first translation, and kept until Glate quits.
+    QString load()
     {
-        // Errors in marian become exceptions instead of std::abort().
-        marian::setThrowExceptionOnAbort(true);
-    }
-
-    std::shared_ptr<bergamot::TranslationModel> modelFor(const InstalledModel& installed)
-    {
-        const QString key = installed.id() + u'@' + installed.version;
-        for (qsizetype i = 0; i < loaded.size(); ++i) {
-            if (loaded.at(i).key == key) {
-                loaded.move(i, 0); // most recently used first
-                return loaded.first().model;
-            }
+        if (engine) {
+            return {};
         }
-        const auto options = bergamot::parseOptionsFromString(engineConfig(installed), /*validate=*/false);
-        auto model = std::make_shared<bergamot::TranslationModel>(options);
-        loaded.prepend(Loaded{key, model});
-        while (loaded.size() > kLoadedModelLimit) {
-            loaded.removeLast();
+        if (!processorCanRunEngine()) {
+            return u"this processor cannot run the offline engine"_s;
         }
-        return model;
+        QLibrary library(libraryPath());
+        const auto create = reinterpret_cast<CreateEngine>(library.resolve(kCreateEngineSymbol));
+        if (create == nullptr) {
+            return u"the offline engine could not be loaded"_s;
+        }
+        engine.reset(create());
+        return engine ? QString() : u"the offline engine did not start"_s;
     }
-
-    bergamot::BlockingService service;
-    QList<Loaded> loaded;
 };
 
 TranslationEngine::TranslationEngine()
@@ -68,78 +60,58 @@ TranslationEngine::TranslationEngine()
 
 TranslationEngine::~TranslationEngine() = default;
 
+bool TranslationEngine::processorCanRunEngine()
+{
+#if defined(__x86_64__) || defined(__i386__)
+    return __builtin_cpu_supports("sse4.1") && __builtin_cpu_supports("popcnt");
+#else
+    return true;
+#endif
+}
+
 bool TranslationEngine::isAvailable()
 {
-    return true;
+    static const bool available = processorCanRunEngine() && QFileInfo::exists(libraryPath());
+    return available;
 }
 
 void TranslationEngine::unloadAll()
 {
-    m_d->loaded.clear();
+    if (m_d->engine) {
+        m_d->engine->unloadAll();
+    }
 }
 
 EngineResult TranslationEngine::translate(const QList<InstalledModel>& route, const QStringList& paragraphs)
 {
     EngineResult result;
     if (route.isEmpty() || route.size() > 2) {
-        result.error = QStringLiteral("no route between these languages");
+        result.error = u"no route between these languages"_s;
+        return result;
+    }
+    result.error = m_d->load();
+    if (!result.error.isEmpty()) {
         return result;
     }
 
+    std::vector<EngineModel> models;
+    for (const InstalledModel& model : route) {
+        const QString key = model.id() + u'@' + model.version;
+        models.push_back({.key = key.toStdString(), .config = engineConfig(model)});
+    }
     std::vector<std::string> sources;
     sources.reserve(static_cast<size_t>(paragraphs.size()));
     for (const QString& paragraph : paragraphs) {
         sources.push_back(paragraph.toStdString());
     }
-    const std::vector<bergamot::ResponseOptions> options(sources.size());
 
-    try {
-        std::vector<bergamot::Response> responses;
-        if (route.size() == 1) {
-            responses =
-                m_d->service.translateMultiple(m_d->modelFor(route.first()), std::move(sources), options);
-        } else {
-            responses = m_d->service.pivotMultiple(m_d->modelFor(route.at(0)), m_d->modelFor(route.at(1)),
-                                                   std::move(sources), options);
-        }
-        for (const bergamot::Response& response : responses) {
-            result.translations.append(QString::fromStdString(response.target.text));
-        }
-        result.ok = true;
-    } catch (const std::exception& e) {
-        m_d->loaded.clear();
-        result.error = QString::fromUtf8(e.what());
+    const EngineReply reply = m_d->engine->translate(models, sources);
+    result.ok = reply.ok;
+    result.error = QString::fromStdString(reply.error);
+    for (const std::string& translation : reply.translations) {
+        result.translations.append(QString::fromStdString(translation));
     }
     return result;
 }
-
-#else // !GLATE_HAVE_TRANSLATIONS_ENGINE
-
-struct TranslationEngine::Private
-{
-};
-
-TranslationEngine::TranslationEngine()
-    : m_d(std::make_unique<Private>())
-{}
-
-TranslationEngine::~TranslationEngine() = default;
-
-bool TranslationEngine::isAvailable()
-{
-    return false;
-}
-
-void TranslationEngine::unloadAll() {}
-
-EngineResult TranslationEngine::translate(const QList<InstalledModel>& /*route*/,
-                                          const QStringList& /*paragraphs*/)
-{
-    EngineResult result;
-    result.error = QStringLiteral("this build of glate has no offline engine");
-    return result;
-}
-
-#endif
 
 } // namespace glate::offline

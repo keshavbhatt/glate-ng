@@ -37,8 +37,12 @@ public:
     // Drops loaded models, for example after a model was removed or updated.
     void unloadAll();
 
-    // False when glate was built without the engine (GLATE_OFFLINE_ENGINE=OFF).
+    // False when the engine library is not there (GLATE_OFFLINE_ENGINE=OFF) or
+    // this processor cannot run it.
     [[nodiscard]] static bool isAvailable();
+
+    // The engine needs SSE4.1, which x86 processors have since about 2008 to 2011.
+    [[nodiscard]] static bool processorCanRunEngine();
 
 private:
     struct Private;

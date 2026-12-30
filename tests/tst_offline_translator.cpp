@@ -26,6 +26,15 @@ private:
     }
 
 private Q_SLOTS:
+#ifdef GLATE_EXPECT_ENGINE
+    // The other tests skip without the engine, so a library that is not found shows here.
+    void findsTheEngineLibrary()
+    {
+        QCOMPARE(glate::offline::TranslationEngine::isAvailable(),
+                 glate::offline::TranslationEngine::processorCanRunEngine());
+    }
+#endif
+
     void plansNeedAChosenSourceLanguage()
     {
         if (!glate::offline::TranslationEngine::isAvailable()) {

@@ -43,6 +43,9 @@ set_tests_properties(tst_offline_translator PROPERTIES TIMEOUT 120)
 set(GLATE_TEST_MODELS "${PROJECT_SOURCE_DIR}/third_party/test-models" CACHE PATH
     "Installed en-de and de-en models for tst_offline_translator")
 target_compile_definitions(tst_offline_translator PRIVATE GLATE_TEST_MODELS="${GLATE_TEST_MODELS}")
+if(GLATE_OFFLINE_ENGINE)
+    target_compile_definitions(tst_offline_translator PRIVATE GLATE_EXPECT_ENGINE)
+endif()
 
 # The languages dialog lives in the app (src/), so the test compiles it directly.
 glate_add_test(tst_offline_models_dialog tst_offline_models_dialog.cpp offline_translation GUI)
