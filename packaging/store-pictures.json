@@ -1,0 +1,109 @@
+{
+  "grab": [
+    [
+      "bash",
+      "scripts/banner-grabs.sh"
+    ]
+  ],
+  "watch": [
+    "src",
+    "modules"
+  ],
+  "banner": {
+    "icon": "icons/icon-512.png",
+    "title": "Glate",
+    "line": "Translator, online and offline",
+    "tags": "100+ languages  ·  Text to speech  ·  Line by line",
+    "fonts": {
+      "title": "Noto Sans:bold",
+      "line": "Noto Sans:medium",
+      "tags": "Noto Sans"
+    },
+    "pictures": [
+      {
+        "path": "dist/screenshots/store/offline-dark.png"
+      },
+      {
+        "path": "dist/screenshots/store/online-light.png"
+      }
+    ],
+    "colours": {
+      "stage": "#0e1a2e",
+      "title": "#ffffff",
+      "line": "#eef4fc",
+      "tags": "#7db4ff"
+    },
+    "banner": {
+      "icon": [
+        120,
+        196,
+        140
+      ],
+      "title": [
+        290,
+        186,
+        112
+      ],
+      "line": [
+        124,
+        372,
+        56
+      ],
+      "tags": [
+        124,
+        462,
+        36
+      ],
+      "pictures": {
+        "height": 500,
+        "at": [
+          1030,
+          68
+        ],
+        "step": [
+          180,
+          84
+        ],
+        "radius": 14,
+        "border": "#3c4a63",
+        "shadow": true
+      }
+    },
+    "social": {
+      "icon": [
+        110,
+        52,
+        96
+      ],
+      "title": [
+        226,
+        42,
+        80
+      ],
+      "line": [
+        112,
+        164,
+        40
+      ],
+      "tags": [
+        112,
+        224,
+        28
+      ],
+      "pictures": {
+        "height": 500,
+        "at": [
+          110,
+          300
+        ],
+        "step": [
+          190,
+          76
+        ],
+        "radius": 12,
+        "border": "#3c4a63",
+        "shadow": true
+      }
+    }
+  }
+}

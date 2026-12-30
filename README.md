@@ -1,6 +1,6 @@
 # Glate - Translator and Text-to-Speech for Desktop
 
-![Glate: translate and listen, online or offline](screenshots/banner.png)
+![Glate: translator, online and offline, with text to speech](dist/screenshots/banner.png)
 
 Glate is a fast desktop translator with built-in text-to-speech, history, and sharing tools.
 It translates online, or offline on your own computer with downloadable language models.
