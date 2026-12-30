@@ -1508,7 +1508,7 @@ void MainWindow::updateWelcomeCard() {
 //   GLATE_DEBUG_OFFLINE=0|1            offline mode on or off for this run
 //   GLATE_DEBUG_OPEN=settings|history|linebyline|offline|share|audio|about|account|
 //                    whatsnew|bugreport|shortcuts|credits|moreapps|helpmenu|
-//                    error|plans|pro|tray; settings-1 to settings-3 open its other pages
+//                    error|plans|pro|restart; settings-1 to settings-3 open its other pages
 //   GLATE_DEBUG_GRAB=<png>[,<seconds>] saves the opened screen (or the main
 //                                      window) after the delay, then quits
 
@@ -1557,6 +1557,10 @@ void MainWindow::debugRun() {
         (new AudioExportDialog(ui->src2->toPlainText(), getTransLang()))->open(this);
       else if (open == QStringLiteral("about")) {
         m_shell->showAbout();
+      }
+      else if (open == QStringLiteral("restart")) {
+        qunsetenv("GLATE_DEBUG_OPEN"); // or the next one would do it again
+        emit m_settingsWidget->restartRequested();
       }
       else if (open == QStringLiteral("account"))
         openAccount();
