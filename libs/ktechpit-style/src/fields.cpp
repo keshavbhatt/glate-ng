@@ -7,6 +7,7 @@
 #include "tk/ui/icons.h"
 #include "tk/ui/text.h"
 
+#include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QAbstractTextDocumentLayout>
 #include <QComboBox>
@@ -452,6 +453,7 @@ QLineEdit* searchField(const QString& placeholder, const QKeySequence& key, QWid
 namespace {
 
 constexpr int kProMarkRole = Qt::UserRole + 4300;
+constexpr char kNoTicks[] = "kNoTicks"; // a list to pick from, where no choice is the current one
 
 class ComboDelegate : public QStyledItemDelegate
 {
@@ -474,7 +476,7 @@ public:
             return {0, 1 + (2 * gap::small())};
         }
         const QFontMetrics fm(ui::font(Role::BodyStrong));
-        int width = (2 * pad::row()) + size::icon() + gap::items() +
+        int width = (2 * pad::row()) + tickRoom() +
                     fm.horizontalAdvance(index.data(Qt::DisplayRole).toString());
         if (index.data(kProMarkRole).toBool()) {
             width += gap::related() + paint::proSize().width();
@@ -504,7 +506,7 @@ public:
             painter->drawPixmap(left, row.center().y() + 1 - (size::icon() / 2),
                                 icons::pixmap(u"check"_s, t.accent, size::icon(), painter->device()->devicePixelRatioF()));
         }
-        left += size::icon() + gap::items();
+        left += tickRoom();
         painter->setFont(font(current ? Role::BodyStrong : Role::Body));
         painter->setPen(enabled ? t.text : t.faint);
         painter->drawText(QRect(left, row.top(), row.right() + 1 - pad::row() - left, row.height()),
@@ -519,6 +521,8 @@ public:
     }
 
 private:
+    [[nodiscard]] int tickRoom() const { return m_combo->property(kNoTicks).toBool() ? 0 : size::icon() + gap::items(); }
+
     QComboBox* m_combo;
 };
 
@@ -641,6 +645,65 @@ void styleComboPopup(QComboBox* combo)
     if (popup != nullptr && popup != combo->window()) {
         new ListPopup(combo, popup);
     }
+}
+
+namespace {
+
+// Lives as long as its list is open: gives the button its open look and takes the box away again.
+class ChoicesOpen : public QObject
+{
+public:
+    ChoicesOpen(QComboBox* list, QAbstractButton* button)
+        : QObject(list)
+        , m_list(list)
+        , m_button(button)
+    {
+        list->view()->window()->installEventFilter(this);
+        button->setDown(true);
+    }
+
+protected:
+    bool eventFilter(QObject* /*watched*/, QEvent* event) override
+    {
+        if (event->type() == QEvent::MouseButtonPress) {
+            // A press on the button closes the list, and must not open it again.
+            const QPoint at = static_cast<QMouseEvent*>(event)->globalPosition().toPoint();
+            m_list->view()->window()->setAttribute(Qt::WA_NoMouseReplay,
+                                                   m_button->rect().contains(m_button->mapFromGlobal(at)));
+        } else if (event->type() == QEvent::Hide) {
+            m_button->setDown(false);
+            m_list->deleteLater();
+        }
+        return false;
+    }
+
+private:
+    QComboBox* m_list;
+    QAbstractButton* m_button;
+};
+
+} // namespace
+
+void popUpChoices(QAbstractButton* button, const QStringList& choices, std::function<void(int)> chosen, int rows)
+{
+    if (choices.isEmpty()) {
+        return;
+    }
+    // Never shown itself: it lends its list, placed from the button's rectangle.
+    auto* list = new QComboBox(button);
+    list->hide();
+    list->setGeometry(button->rect());
+    list->setProperty(kNoTicks, true);
+    list->setAccessibleName(button->text().isEmpty() ? button->accessibleName() : button->text());
+    list->addItems(choices);
+    list->setCurrentIndex(-1);
+    list->setMaxVisibleItems(rows);
+    styleComboPopup(list);
+    // Once the list is gone: what is chosen may well remove the button.
+    QObject::connect(list, &QComboBox::activated, button,
+                     [chosen = std::move(chosen)](int row) { chosen(row); }, Qt::QueuedConnection);
+    new ChoicesOpen(list, button);
+    list->showPopup();
 }
 
 void setProMark(QComboBox* list, int index, bool shown)
