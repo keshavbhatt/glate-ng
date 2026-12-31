@@ -2,6 +2,7 @@
 #define MAINWINDOW_H
 
 #include <QAudioOutput>
+#include <QDateTime>
 #include <QMainWindow>
 #include <QMediaPlayer>
 #include <QTextEdit>
@@ -75,6 +76,8 @@ private slots:
   // Says once that the trial or a plan has ended, or that a plan ends soon.
   void sayEnding();
   void refreshAccountItem();
+  void onCheckoutOpened();
+  void lookForPurchase();
   void askForPro(LicenseService::Feature feature);
   void showSheet(tk::ui::Sheet *sheet);
   void bringToFront();
@@ -171,6 +174,10 @@ private:
   bool                   m_hasPremiumAccess = false;
   bool                   m_licenseKnown     = false;
   bool                   m_licenseChecking  = false;
+  QDateTime              m_checkoutOpened; // invalid when no purchase is awaited
+  QDateTime              m_lastGlance;     // the last check on coming back from the browser
+  bool                   m_hadPlan          = false; // and until when, as the checkout opened
+  qint64                 m_hadUntil         = 0;
   bool                   m_endingAsked      = false; // Ktechpit was asked before saying it
   QPointer<tk::ui::NoteBox> m_endingNote;           // on screen, for m_endingShown
   QString                m_endingShown;

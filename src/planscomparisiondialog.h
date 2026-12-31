@@ -49,5 +49,5 @@ private:
 QString passWords(bool owned);
 tk::ui::Paragraph* passLine(const AccountLicenseManager* manager, QVBoxLayout* column, QWidget* parent);
 
-// Opens the checkout in the browser, for this copy of Glate.
+// Opens the checkout in the browser, for this copy of Glate, and Account in the window.
 void openCheckout(const AccountLicenseManager* manager);

@@ -19,6 +19,7 @@ using namespace tk::ui;
 void openCheckout(const AccountLicenseManager* manager)
 {
     QDesktopServices::openUrl(QUrl(manager->config().checkoutUrlTemplate.arg(manager->serial())));
+    emit LicenseService::instance()->checkoutOpened();
 }
 
 // ---- Ktechpit Pass ----
@@ -56,6 +57,7 @@ Paragraph* passLine(const AccountLicenseManager* manager, QVBoxLayout* column, Q
                                  ? QStringLiteral("checkout.php?slug=ktechpit-pass&source=in_app_glate&accountId=%1")
                                  : QStringLiteral("user/ktechpit_pass.php?app=glate&acc_id=%1");
         QDesktopServices::openUrl(QUrl(QStringLiteral("https://ktechpit.com/USS/public/") + page.arg(manager->serial())));
+        emit LicenseService::instance()->checkoutOpened();
     });
     rows->addWidget(words);
     column->addWidget(part);

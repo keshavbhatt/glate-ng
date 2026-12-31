@@ -27,10 +27,12 @@
 #include "voices.h"
 
 #include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDir>
 #include <QEnterEvent>
 #include <QLabel>
@@ -148,6 +150,7 @@ class TestGuards : public QObject
 private:
     QTemporaryDir m_dir;
     std::unique_ptr<MainWindow> m_window;
+    QUrl m_url;
     QString m_where; // the look being walked
     QStringList m_faults;
 
@@ -327,6 +330,11 @@ private:
         check(menu, QStringLiteral("menu-main"));
         const SystemTrayManager* tray = m_window->findChild<SystemTrayManager*>();
         check(tray->menu(), QStringLiteral("menu-tray"));
+        // The desktop draws it: what is no plain item comes out as an empty row.
+        const auto items = tray->menu()->actions();
+        for (const QAction* item : items) {
+            QVERIFY(item->isSeparator() || !item->text().isEmpty());
+        }
     }
 
     void settings()
@@ -490,6 +498,10 @@ private:
             view->clearNote();
         }
     }
+
+public:
+    // Stands in for the browser.
+    Q_INVOKABLE void keepUrl(const QUrl& url) { m_url = url; }
 
 private Q_SLOTS:
     void initTestCase()
@@ -748,6 +760,62 @@ private Q_SLOTS:
         m_window.reset();
     }
 
+    // The browser opens the checkout: Account takes the place of the question, and Ktechpit is asked
+    // when the user comes back.
+    void theCheckoutLeavesAccountOpen()
+    {
+        // Nothing leaves this computer.
+        QNetworkProxy::setApplicationProxy(
+            QNetworkProxy(QNetworkProxy::HttpProxy, QStringLiteral("127.0.0.1"), 9));
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), this, "keepUrl");
+        m_window = std::make_unique<MainWindow>();
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        closeSheets();
+        auto* manager = m_window->findChild<AccountLicenseManager*>();
+        QTest::qWait(500); // the check of the start
+        emit manager->licenseStatusUpdated(Status());
+        QSignalSpy checking(manager, &AccountLicenseManager::licenseCheckInProgressChanged);
+        const auto comeBack = [] { emit qApp->applicationStateChanged(Qt::ApplicationActive); };
+        comeBack();
+        QCOMPARE(checking.count(), 0); // nothing was bought
+
+        for (const bool overPlans : {false, true}) {
+            m_url.clear();
+            auto* question = new ProQuestion(LicenseService::Feature::Audio, manager);
+            auto* share = new Share(result(), QStringLiteral("fr"));
+            share->open(m_window.get());
+            question->openOver(share);
+            tk::ui::Sheet* asked = question;
+            if (overPlans) {
+                asked = new PlansSheet(manager);
+                asked->openOver(question);
+            }
+            asked->primaryButton()->click();
+            QVERIFY(m_url.path().endsWith(QStringLiteral("checkout.php")));
+            QTRY_VERIFY(qobject_cast<AccountSheet*>(openSheet()) != nullptr);
+            openSheet()->finish(false);
+            QTRY_COMPARE(openSheet(), share); // not the question again
+            closeSheets();
+        }
+        comeBack();
+        QVERIFY(checking.count() > 0);
+        QCOMPARE(checking.first().first().toBool(), true);
+        QTRY_COMPARE(checking.last().first().toBool(), false);
+
+        Status bought;
+        bought.active = true;
+        bought.hasPaidAccess = true;
+        emit manager->licenseStatusUpdated(bought);
+        QTRY_VERIFY(m_window->findChild<tk::ui::Toast*>() != nullptr);
+        checking.clear();
+        comeBack();
+        QCOMPARE(checking.count(), 0);
+        QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+        QNetworkProxy::setApplicationProxy(QNetworkProxy::NoProxy);
+        m_window.reset();
+    }
+
     // The tour's buttons go to the place itself and the tour comes back; its example never takes
     // the place of a text.
     void theTourLeadsThere()
@@ -968,15 +1036,18 @@ private Q_SLOTS:
             return button->text() == QStringLiteral("Add a language...");
         });
         QVERIFY(add != buttons.end());
+        QTest::qWait(400);
         (*add)->click();
-        const auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
-        QVERIFY(menu != nullptr);
+        const QWidget* list = QApplication::activePopupWidget();
+        QVERIFY(list != nullptr);
+        QTest::qWait(300);
+        QVERIFY2(list->height() < 600, qPrintable(QString::number(list->height()))); // not the whole screen
+        const auto* rows = list->findChild<QAbstractItemView*>();
         for (const Qt::Key key : {Qt::Key_G, Qt::Key_E, Qt::Key_R, Qt::Key_M}) {
-            QTest::keyClick(menu->windowHandle(), key);
+            QTest::keyClick(list->windowHandle(), key);
         }
-        QVERIFY(menu->activeAction() != nullptr);
-        QCOMPARE(menu->activeAction()->text(), QStringLiteral("German"));
-        QTest::keyClick(menu->windowHandle(), Qt::Key_Return);
+        QCOMPARE(rows->currentIndex().data().toString(), QStringLiteral("German"));
+        QTest::keyClick(list->windowHandle(), Qt::Key_Return);
         QTRY_VERIFY(glate::voices::chosen().contains(QStringLiteral("de")));
         glate::voices::clearVoice(QStringLiteral("de"));
         closeSheets();

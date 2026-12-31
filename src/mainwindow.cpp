@@ -313,6 +313,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
   LicenseService::instance()->setAccountManager(m_licenseManager);
   connect(m_licenseManager, &AccountLicenseManager::licenseStatusUpdated,
           this, &MainWindow::onLicenseStatusUpdated);
+  connect(LicenseService::instance(), &LicenseService::checkoutOpened, this,
+          &MainWindow::onCheckoutOpened);
+  connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+    if (state == Qt::ApplicationActive)
+      lookForPurchase();
+  });
   connect(m_licenseManager, &AccountLicenseManager::licenseCheckInProgressChanged, this,
           [this](bool checking) {
             m_licenseChecking = checking;
@@ -1186,6 +1192,41 @@ void MainWindow::openAccount() {
   showSheet(new AccountSheet(m_licenseManager, m_licenseStatus));
 }
 
+// The browser has the checkout: Account waits here, with the Account ID and Check again, in place of
+// the sheet that asked.
+void MainWindow::onCheckoutOpened() {
+  m_checkoutOpened = QDateTime::currentDateTime();
+  m_hadPlan = m_licenseStatus.active;
+  m_hadUntil = m_licenseStatus.expiryTimestamp;
+  bool accountOpen = false;
+  for (auto *sheet : findChildren<tk::ui::Sheet *>()) {
+    if (!sheet->isOpen())
+      continue;
+    if (qobject_cast<ProQuestion *>(sheet) != nullptr || qobject_cast<PlansSheet *>(sheet) != nullptr)
+      sheet->finish(false);
+    else if (qobject_cast<AccountSheet *>(sheet) != nullptr)
+      accountOpen = true;
+  }
+  if (!accountOpen)
+    openAccount();
+}
+
+// Back in the window within an hour of the checkout: Ktechpit is asked without a press.
+void MainWindow::lookForPurchase() {
+  constexpr qint64 kAnHour = 3600;
+  constexpr qint64 kPause = 15; // seconds, for who goes back and forth
+  const QDateTime now = QDateTime::currentDateTime();
+  if (!m_checkoutOpened.isValid() || m_licenseChecking ||
+      (m_lastGlance.isValid() && m_lastGlance.secsTo(now) < kPause))
+    return;
+  if (m_checkoutOpened.secsTo(now) > kAnHour) {
+    m_checkoutOpened = {};
+    return;
+  }
+  m_lastGlance = now;
+  m_licenseManager->checkPurchase(m_licenseManager->serial(), /*force=*/true);
+}
+
 void MainWindow::showEvent(QShowEvent *event) {
   QMainWindow::showEvent(event);
   // Started in the tray, there was nobody to tell. After the event, once the window is laid out.
@@ -1268,6 +1309,11 @@ void MainWindow::onLicenseStatusUpdated(
     m_licenseStatus = status;
     m_licenseKnown = true;
     refreshAccountItem();
+    if (m_checkoutOpened.isValid() && status.active &&
+        (!m_hadPlan || status.expiryTimestamp != m_hadUntil)) {
+      m_checkoutOpened = {};
+      tk::ui::showToast(this, ProQuestion::tr("Pro is on. Thank you."));
+    }
     // Bought while the note says that it ended: the note goes.
     if (m_endingNote != nullptr && m_endingNote == ui->note() && endingOf(status).event != m_endingShown)
       ui->clearNote();

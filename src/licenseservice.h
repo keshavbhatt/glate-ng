@@ -52,6 +52,9 @@ public:
 
 signals:
     void proNeeded(LicenseService::Feature feature);
+    /// A checkout was opened in the browser. MainWindow shows Account and asks Ktechpit about the
+    /// purchase when the user comes back.
+    void checkoutOpened();
 
 private:
     explicit LicenseService(QObject *parent = nullptr);

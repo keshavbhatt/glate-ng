@@ -39,7 +39,7 @@ PAGES = [
         "The list with sizes, progress in MB, and an Update button."]),
     ("settings", "Settings", "Translation, Quick Translate, Appearance, General", [
         "The shared Settings sheet: pages at the left, search, changes saved at once.",
-        "One reading voice for every language, then exceptions you add.",
+        "One reading voice for every language, then exceptions you add. Add a language opens a list like the language boxes in the main window.",
         "On a processor without SSE4.1 offline translation is shown switched off, with the reason.",
         PRO_LABEL]),
     ("menus", "Menus", "Main menu and tray menu", [
@@ -48,6 +48,7 @@ PAGES = [
         "The shared Account sheet and wording. What Pro adds has two columns, Free and Pro; the trial is in Account.",
         "The trial is 15 days. Free reads 20 texts aloud a day.",
         "Ktechpit Pass is a quiet line in Account and in What Pro adds.",
+        "Choose a plan opens the checkout in the browser and leaves Account open here. Back in the window, Glate checks for the purchase by itself.",
         "One line above the texts, shown once, when the trial or a plan ends."]),
     ("tour", "Welcome tour", "What Glate can do, on one sheet", [
         "Five things Glate does. Each line has a button that goes to the place itself, and there are no pictures that grow old.",

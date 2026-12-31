@@ -9,7 +9,7 @@
 SystemTrayManager::SystemTrayManager(QObject *parent)
     : QObject(parent), m_menu(std::make_unique<QMenu>()) {
   using namespace tk::ui;
-  addMenuHeading(m_menu.get(), QApplication::applicationName());
+  // The desktop draws this menu itself: no headings or widgets, they come out as empty rows.
   const auto item = [this](const char *icon, const QString &name, auto signal) {
     QAction *action = addMenuItem(m_menu.get(), QLatin1String(icon), name);
     connect(action, &QAction::triggered, this, signal);

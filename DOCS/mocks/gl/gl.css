@@ -86,3 +86,7 @@
 .ds .gl-pair .k-input { width: calc(220px * var(--k)); min-width: 0; background: var(--fill); box-shadow: none; border-radius: var(--r-pill); padding: 0 calc(14px * var(--k)); }
 .ds .gl-pair.tight .k-input { width: calc(170px * var(--k)); }
 .ds .gl-pair .k-input:hover { background: linear-gradient(var(--hover), var(--hover)), var(--fill); }
+
+/* a button's long list: rows without an icon's place, a scroll bar at the right */
+.ds .gl-longlist { position: relative; } .ds .gl-longlist .k-ic { display: none; } .ds .gl-longlist .k-menu { padding-right: calc(16px * var(--k)); }
+.ds .gl-longlist > i { position: absolute; right: calc(5px * var(--k)); top: calc(6px * var(--k)); width: calc(6px * var(--k)); height: 18%; border-radius: 3px; background: var(--outline); }
