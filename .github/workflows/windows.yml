@@ -51,8 +51,10 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
 
       # vcpkg's own cache of what it built, so ffmpeg is compiled only when its recipe changes.
-      - name: Cache ffmpeg
-        uses: actions/cache@v4
+      # Saved right after it is built, so a run that fails later does not build it again.
+      - name: Fetch the cached ffmpeg
+        id: ffmpeg-cache
+        uses: actions/cache/restore@v4
         with:
           path: vcpkg-cache
           key: ffmpeg-${{ env.FFMPEG_TRIPLET }}-${{ hashFiles('.github/workflows/windows.yml') }}
@@ -69,6 +71,13 @@ jobs:
           $code = $LASTEXITCODE
           Pop-Location
           exit $code
+
+      - name: Cache ffmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: vcpkg-cache
+          key: ${{ steps.ffmpeg-cache.outputs.cache-primary-key }}
 
       - name: Cache the translation engine checkout
         uses: actions/cache@v4
@@ -90,7 +99,7 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGLATE_BUILD_TESTS=ON
 
       - name: Build
-        run: cmake --build build
+        run: cmake --build build -- -k 0 # every error in one run
 
       - name: Test
         env:
