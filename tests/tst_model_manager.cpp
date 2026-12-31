@@ -194,7 +194,8 @@ private Q_SLOTS:
         ModelManager manager(&store, QUrl(root + QStringLiteral("catalog.json")));
         QStringList asked;
         Fetch::Options options;
-        options.patience = std::chrono::milliseconds(200);
+        // Long enough for Qt to go from ::1, where nobody listens, to 127.0.0.1 on Windows.
+        options.patience = std::chrono::milliseconds(800);
         options.addresses = [&asked](const QString& host) {
             asked.append(host);
             return QList<QHostAddress>{QHostAddress(QStringLiteral("127.0.0.2"))};

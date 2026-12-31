@@ -62,6 +62,9 @@ private Q_SLOTS:
 
     void withoutAWayItSaysUnavailable()
     {
+#ifdef Q_OS_WIN
+        QSKIP("Windows always has a way");
+#endif
         // The offscreen platform of the tests has no key grab and no desktop.
         GlobalShortcut shortcut(u"com.ktechpit.glate"_s, u"quick-translate"_s, u"Quick Translate"_s);
         QCOMPARE(shortcut.method(), GlobalShortcut::Method::None);

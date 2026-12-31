@@ -532,7 +532,13 @@ private Q_SLOTS:
         }
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope,
                            m_dir.filePath(QStringLiteral("XDG_CONFIG_HOME")));
+#ifdef Q_OS_WIN
+        // The profile and the registry do not follow those variables.
+        QCoreApplication::setOrganizationName(
+            QStringLiteral("glate-test-%1").arg(QCoreApplication::applicationPid()));
+#else
         QCoreApplication::setOrganizationName(QStringLiteral("glate-test"));
+#endif
         QCoreApplication::setApplicationName(QStringLiteral("Glate"));
         QCoreApplication::setApplicationVersion(QStringLiteral(GLATE_VERSION));
         QApplication::setQuitOnLastWindowClosed(false);

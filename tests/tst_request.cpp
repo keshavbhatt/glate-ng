@@ -196,7 +196,8 @@ private Q_SLOTS:
         request.setEndpoint(url);
         const QSignalSpy failed(&request, &Request::downloadError);
         request.translate(u"en"_s, u"de"_s, u"hello"_s);
-        QTRY_COMPARE(failed.count(), 1);
+        // Windows takes two seconds to say that nobody listens.
+        QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 20000);
         QCOMPARE(failed.first().at(1).toInt(), 0);
     }
 
