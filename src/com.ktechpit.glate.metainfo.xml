@@ -139,10 +139,11 @@
   <releases>
     <release version="4.7.1" date="2027-01-01">
       <description>
-        <p>Offline languages load and download more reliably.</p>
+        <p>Offline languages load and download more reliably, and a flaw in Settings is gone.</p>
         <ul>
           <li>The list of offline languages no longer stops for half a minute and ends in "The server answered with an error (302)". When a server address does not answer, Glate goes on to the next one by itself.</li>
           <li>Downloads of offline languages do the same.</li>
+          <li>With Glate's own title bar, "Add a language..." in Settings no longer carries window buttons, and no small window flashes up.</li>
           <li>The other apps shown in About have their own icons, the new ones too.</li>
         </ul>
       </description>
