@@ -4,7 +4,9 @@
 
 #include "AppLinks.h"
 
+#include <QEvent>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPushButton>
@@ -16,7 +18,68 @@ namespace ktechpit {
 
 namespace {
 constexpr int kIconSize = 40;
-}
+
+// The description in up to two lines, in the font it ends up with (a host's style sheet may set
+// it after the card is built).
+class TwoLineLabel : public QLabel
+{
+public:
+    TwoLineLabel(const QString& text, QWidget* parent)
+        : QLabel(text, parent)
+    {
+        setWordWrap(true);
+        setAlignment(Qt::AlignTop | Qt::AlignLeft);
+        fitTwoLines();
+    }
+
+protected:
+    void changeEvent(QEvent* event) override
+    {
+        QLabel::changeEvent(event);
+        if (event->type() == QEvent::FontChange) {
+            fitTwoLines();
+        }
+    }
+
+private:
+    void fitTwoLines() { setMaximumHeight(fontMetrics().lineSpacing() * 2); }
+};
+
+// One line of text, shortened with an ellipsis when the card is narrow (the card's tooltip has
+// it whole), for CatalogConfig::oneLineText.
+class OneLineLabel : public QLabel
+{
+public:
+    OneLineLabel(const QString& text, QWidget* parent)
+        : QLabel(text, parent)
+        , m_full(text)
+    {
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        setMinimumWidth(0);
+    }
+
+    QSize sizeHint() const override { return {fontMetrics().horizontalAdvance(m_full), QLabel::sizeHint().height()}; }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override
+    {
+        QLabel::resizeEvent(event);
+        elide();
+    }
+    void changeEvent(QEvent* event) override
+    {
+        QLabel::changeEvent(event);
+        if (event->type() == QEvent::FontChange) {
+            elide();
+        }
+    }
+
+private:
+    void elide() { setText(fontMetrics().elidedText(m_full, Qt::ElideRight, width())); }
+
+    QString m_full;
+};
+} // namespace
 
 AppCard::AppCard(const AppInfo& app, const QString& place, QWidget* parent)
     : QFrame(parent)
@@ -26,26 +89,31 @@ AppCard::AppCard(const AppInfo& app, const QString& place, QWidget* parent)
     setObjectName(u"ktechpitAppCard"_s);
     setFrameShape(QFrame::StyledPanel);
     setCursor(Qt::PointingHandCursor);
-    setToolTip(tr("%1\nClick for details").arg(app.title));
+    setToolTip(tr("%1\n%2\nClick for details").arg(app.title, app.summary));
     setAttribute(Qt::WA_Hover);
+    // Tab reaches the card, and Enter or Space opens its page, as a click does.
+    setFocusPolicy(Qt::TabFocus);
+    setAccessibleName(app.name);
+    setAccessibleDescription(app.summary);
 
     m_icon = new QLabel(this);
     m_icon->setFixedSize(kIconSize, kIconSize);
     m_icon->setAlignment(Qt::AlignCenter);
     updateIcon();
 
-    auto* name = new QLabel(app.name, this);
+    const bool oneLine = AppCatalog::instance()->config().oneLineText;
+    QLabel* name = oneLine ? new OneLineLabel(app.name, this) : new QLabel(app.name, this);
+    // A long name wraps rather than making its card wider than the others beside it.
+    name->setWordWrap(!oneLine);
+    name->setObjectName(u"ktechpitAppName"_s); // object names for the host's style sheet
     QFont bold = name->font();
     bold.setBold(true);
     name->setFont(bold);
 
-    auto* summary = new QLabel(app.summary, this);
-    summary->setWordWrap(true);
+    QLabel* summary = oneLine ? static_cast<QLabel*>(new OneLineLabel(app.summary, this))
+                              : new TwoLineLabel(app.summary, this);
+    summary->setObjectName(u"ktechpitAppSummary"_s);
     summary->setForegroundRole(QPalette::PlaceholderText);
-    // Two lines at most: the full text is on the product page.
-    const int lineHeight = summary->fontMetrics().lineSpacing();
-    summary->setMaximumHeight(lineHeight * 2 + 2);
-    summary->setAlignment(Qt::AlignTop | Qt::AlignLeft);
 
     if (AppLinks::isInstalled(app)) {
         m_get = new QPushButton(tr("Installed"), this);
@@ -57,6 +125,8 @@ AppCard::AppCard(const AppInfo& app, const QString& place, QWidget* parent)
         m_get->setToolTip(tr("Install %1").arg(app.name));
         connect(m_get, &QPushButton::clicked, this, [this] { AppLinks::openGet(m_app, m_place); });
     }
+
+    m_get->setObjectName(u"ktechpitAppGet"_s);
 
     auto* text = new QVBoxLayout;
     text->setSpacing(2);
@@ -89,6 +159,16 @@ void AppCard::mouseReleaseEvent(QMouseEvent* event)
         AppLinks::openPage(m_app, m_place);
     }
     QFrame::mouseReleaseEvent(event);
+}
+
+void AppCard::keyPressEvent(QKeyEvent* event)
+{
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space) {
+        AppLinks::openPage(m_app, m_place);
+        event->accept();
+        return;
+    }
+    QFrame::keyPressEvent(event);
 }
 
 void AppCard::enterEvent(QEnterEvent* event)

@@ -12,7 +12,7 @@ The catalog comes from `https://ktechpit.com/USS/public/api/apps.php` (the USSPu
 `api/apps.php`, built from `includes/products.php` and `includes/app_catalog.php`).
 A copy is bundled in the resources, so the cards work offline and on the first start. About 20
 seconds after start, and at most once every 7 days, the module downloads the current list and
-keeps it in `~/.cache/ktechpit-apps/`, with the icons. It sends nothing about the user: a GET
+keeps it in `~/.cache/ktechpit-apps/`, with the icons of the apps it adds or whose icon changed. It sends nothing about the user: a GET
 of the list and of the icons, with the user agent `KtechpitApps/1 (<host id>)`.
 
 Which apps:
@@ -64,6 +64,7 @@ ktechpit::CatalogConfig config;
 config.hostAppId = u"whatsie"_s;            // the app's slug on ktechpit.com
 config.package = ktechpit::Package::Flatpak; // how this copy was installed
 config.source = u"whatsie"_s;               // ?ref=whatsie-<place>
+config.oneLineText = true;                 // optional: one line per name and description, with "…"
 ktechpit::AppCatalog::init(config);
 ktechpit::AppCatalog::instance()->setEnabled(settings.showOtherApps()); // the user's choice
 
@@ -74,8 +75,20 @@ layout->addWidget(new ktechpit::AppStrip(u"about"_s, 3));
 ktechpit::MoreAppsDialog(u"menu"_s, this).exec();
 ```
 
+To show the full list in a window of the app's own (a sheet, a page) instead of the plain
+dialog, put a `MoreAppsView` in it and send See all there:
+
+```cpp
+ktechpit::AppCatalog::instance()->setShowAll([](const QString& place, QWidget* from) {
+    MyMoreAppsWindow(place, from).exec(); // holds a ktechpit::MoreAppsView(place, 3)
+});
+```
+
 The widgets draw with the host's palette and fonts. Object names for style sheets:
-`ktechpitAppCard`, `ktechpitAppStrip`, `ktechpitAppStripTitle` (its heading), `ktechpitMoreAppsDialog`.
+`ktechpitAppCard`, `ktechpitAppName`, `ktechpitAppSummary`, `ktechpitAppGet`,
+`ktechpitAppStrip`, `ktechpitAppStripTitle` (its heading), `ktechpitAppStripSeeAll`,
+`ktechpitMoreAppsView`, `ktechpitMoreAppsIntro`, `ktechpitMoreAppsRefresh`,
+`ktechpitMoreAppsDialog`.
 
 Give users a way to turn it off (a "Show other Ktechpit apps" setting that calls
 `setEnabled`); every strip then hides.
