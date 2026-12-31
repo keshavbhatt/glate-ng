@@ -8,9 +8,11 @@
 #include <QUrlQuery>
 
 #ifdef Q_OS_WIN
-#include <appmodel.h>
 #include <array>
+// clang-format off: appmodel.h needs windows.h before it
 #include <windows.h>
+#include <appmodel.h>
+// clang-format on
 #endif
 
 using namespace Qt::StringLiterals;
