@@ -10,6 +10,7 @@ app with a keyboard shortcut.
 <p align="center">
   <a href="https://snapcraft.io/glate"><img src="dist/screenshots/badges/snap-store.png" alt="Get it from the Snap Store" height="56"></a>
   <a href="https://flathub.org/apps/com.ktechpit.glate"><img src="dist/screenshots/badges/flathub.png" alt="Get it on Flathub" height="56"></a>
+  <a href="https://github.com/keshavbhatt/glate-ng/releases/latest"><img src="dist/screenshots/badges/appimage.png" alt="Download as an AppImage" height="56"></a>
   <a href="https://aur.archlinux.org/packages/glate"><img src="dist/screenshots/badges/aur.png" alt="Get it from the AUR" height="56"></a>
 </p>
 
@@ -40,6 +41,16 @@ sudo snap refresh glate --edge
 
 ```sh
 flatpak install flathub com.ktechpit.glate
+```
+
+### AppImage
+
+One file for any recent 64-bit Linux desktop. Download `glate-<version>-x86_64.AppImage` from the
+[latest release](https://github.com/keshavbhatt/glate-ng/releases/latest), then:
+
+```sh
+chmod +x glate-*-x86_64.AppImage
+./glate-*-x86_64.AppImage
 ```
 
 ### Arch Linux (AUR)
