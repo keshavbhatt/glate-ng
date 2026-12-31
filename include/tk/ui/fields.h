@@ -7,6 +7,9 @@
 #include <QString>
 #include <QWidget>
 
+#include <functional>
+
+class QAbstractButton;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -90,6 +93,11 @@ QLineEdit* searchField(const QString& placeholder, const QKeySequence& key = {},
 /// Draws a drop-down's open list as a menu: rounded, rows with room, the current choice ticked,
 /// every choice whole, wider than the box if it must be.
 void styleComboPopup(QComboBox* combo);
+/// Opens `choices` under `button` as a drop-down's list, for a button that adds one of many ("Add a
+/// language..."): at most `rows` rows and then it scrolls, where a menu would take the whole height
+/// of the screen; typing jumps to a choice. `chosen` gets the row that was picked, and is not called
+/// when the list is closed without one.
+void popUpChoices(QAbstractButton* button, const QStringList& choices, std::function<void(int)> chosen, int rows = 14);
 /// The quiet Pro mark after a choice of the open list, for one that needs a paid plan.
 void setProMark(QComboBox* list, int index, bool shown);
 /// Lets `list` be narrower than its longest choice (shown whole when the list opens), with the

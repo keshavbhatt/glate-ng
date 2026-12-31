@@ -7,6 +7,8 @@
 #include <QGuiApplication>
 #include <QWindow>
 #include <QMenu>
+#include <QPushButton>
+#include <QSignalSpy>
 #include <QTest>
 #include <QToolTip>
 
@@ -280,6 +282,59 @@ private Q_SLOTS:
         QCOMPARE(popup->geometry(), first);
         list->hidePopup();
         delete list;
+    }
+
+    void aButtonsLongListScrollsAndIsTypedInto()
+    {
+        QStringList choices;
+        for (int i = 0; i < 80; ++i) {
+            choices << u"Choice %1"_s.arg(i);
+        }
+        choices[70] = u"Welsh"_s;
+        auto* button = new QPushButton(u"Add a language..."_s, m_window);
+        button->move(60, 60);
+        button->show();
+        int row = -1;
+        const auto open = [&] {
+            popUpChoices(button, choices, [&row](int chosen) { row = chosen; });
+            return QApplication::activePopupWidget();
+        };
+
+        QWidget* popup = open();
+        QVERIFY(popup != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(popup));
+        QVERIFY(button->isDown());
+        const QRect box = popup->geometry().marginsRemoved(shadowMargins());
+        QCOMPARE(box.left(), button->mapToGlobal(QPoint(0, 0)).x());
+        QVERIFY2(box.height() <= 15 * (size::control() + gap::tight()), qPrintable(QString::number(box.height())));
+        const auto* view = popup->findChild<QAbstractItemView*>();
+        QTest::keyClicks(popup->focusWidget() != nullptr ? popup->focusWidget() : popup, u"wel"_s);
+        QCOMPARE(view->currentIndex().row(), 70);
+        QTest::keyClick(popup->focusWidget() != nullptr ? popup->focusWidget() : popup, Qt::Key_Return);
+        QTRY_COMPARE(row, 70);
+        QVERIFY(!button->isDown());
+        QTRY_VERIFY(button->findChild<QComboBox*>() == nullptr);
+
+        // Closed without a choice nothing is told.
+        row = -1;
+        popup = open();
+        QVERIFY(QTest::qWaitForWindowExposed(popup));
+        QTest::keyClick(popup->focusWidget() != nullptr ? popup->focusWidget() : popup, Qt::Key_Escape);
+        QTRY_VERIFY(QApplication::activePopupWidget() == nullptr);
+        QTRY_VERIFY(button->findChild<QComboBox*>() == nullptr);
+        QCOMPARE(row, -1);
+
+        // A second press on the button closes it, and does not open it again.
+        QSignalSpy pressed(button, &QPushButton::clicked);
+        popup = open();
+        QVERIFY(QTest::qWaitForWindowExposed(popup));
+        const QPoint middle = button->mapToGlobal(button->rect().center());
+        QTest::mousePress(popup->windowHandle(), Qt::LeftButton, {}, popup->mapFromGlobal(middle));
+        QTRY_VERIFY(QApplication::activePopupWidget() == nullptr);
+        QTest::mouseRelease(m_window->windowHandle(), Qt::LeftButton, {}, button->mapTo(m_window, button->rect().center()));
+        QCOMPARE(pressed.count(), 0);
+        QVERIFY(!button->isDown());
+        delete button;
     }
 
     void aListSeparatorIsAHairlineNotAnEmptyRow()

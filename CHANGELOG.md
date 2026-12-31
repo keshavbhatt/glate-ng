@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased)
 
+- New `popUpChoices`: a button that adds one of many choices ("Add a language...") opens them as a
+  drop-down's list, 14 rows at most and then it scrolls, instead of a menu as tall as the screen.
 - The mark of a status line stays on the middle of its first line after the text size changes, also
   in a font with low lines and while the line was hidden.
 - New `SettingsSection::addSearchWords`: words, never shown, that the Settings search finds a whole
