@@ -1,6 +1,6 @@
 # Microsoft Store listing (en-us)
 
-Written by `studio/scripts/msstore_listing.py glate` from the metainfo and `packaging/windows/msstore.json`: change those and run it again, not this file. Pasted into Partner Center by hand (Glate, no Store ID yet). Release text rules apply: nothing about accounts, licences, plans or checkout. Every claim is something the Windows build does; what only Linux does is left out by the spec.
+Written by `studio/scripts/msstore_listing.py glate` from the metainfo and `packaging/windows/msstore.json`: change those and run it again, not this file. Pasted into Partner Center by hand (Glate, Store ID 9NL566B4CWKS (reserved, not live yet)). Release text rules apply: nothing about accounts, licences, plans or checkout. Every claim is something the Windows build does; what only Linux does is left out by the spec.
 
 ## Product name
 
@@ -115,6 +115,6 @@ Store images, from the same folder: `app-tile-300x300.png`.
 ## Notes for a submission
 
 - The package is `Glate-<version>-x64.msix` from the windows workflow run of the tagged commit.
-- Nothing is reserved yet: the name first, then its identity goes into AppxManifest.xml.in, and the Store ID into the studio's registry.
+- The name was reserved on 2026-12-31 (Store ID 9NL566B4CWKS): a first submission is due before the end of March 2027, or the name is lost.
 - Why this name (US Store search, 2026-12-31): "offline translator" and "translate offline" return one app named Offline Translator among mail, reader and video apps, and titles decide the ranking. The name carries translator, offline and text to speech; the keywords the remaining searches.
 - `runFullTrust` needs its one-line reason in the submission: "A classic desktop (Win32) app."

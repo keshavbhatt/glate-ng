@@ -6,7 +6,7 @@
   IgnorableNamespaces="uap rescap">
 
   <!-- Name and Properties/DisplayName are the ones Partner Center gives with the reserved name. -->
-  <Identity Name="12809keshavnrj.Glate"
+  <Identity Name="12809keshavnrj.GlateOfflineTranslatorTexttoSpeech"
             Publisher="CN=4537E417-5797-495B-9457-854BBCC482B6"
             Version="@VERSION@"
             ProcessorArchitecture="x64" />
