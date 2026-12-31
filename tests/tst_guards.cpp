@@ -509,8 +509,10 @@ private:
             const QSignalSpy checked(manager, &AccountLicenseManager::licenseCheckInProgressChanged);
             emit manager->licenseCheckInProgressChanged(false);
             if (view->note() == nullptr) { // Ktechpit is asked first: wait until that has failed
-                // Windows takes two seconds to say that nobody listens, for each try.
-                QTRY_VERIFY_WITH_TIMEOUT(checked.size() >= 3, 30000);
+                // Windows takes seconds to say that nobody listens. A question put while the one of the
+                // start is still out joins it, and both end with one signal.
+                QTRY_VERIFY_WITH_TIMEOUT(checked.size() >= 2 && !checked.constLast().constFirst().toBool(),
+                                         30000);
                 emit manager->licenseStatusUpdated(status);
                 emit manager->licenseCheckInProgressChanged(false);
             }
