@@ -4,6 +4,7 @@
 #include "audioexportdialog.h"
 #include "licenseservice.h"
 #include "listsheet.h"
+#include "textheight.h"
 
 #include <tk/ui/ui.h>
 
@@ -35,6 +36,7 @@ Share::Share(const QString &text, const QString &langCode, QWidget *parent)
   field->setHelp(tr("You can change it here before you share it."));
   m_text = field->textArea();
   m_text->setPlainText(text);
+  glate::makeHeightAdjustable(m_text);
   body()->addWidget(field);
 
   QVBoxLayout *rows = listColumn(m_rows);

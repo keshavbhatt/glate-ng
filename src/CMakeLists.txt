@@ -48,6 +48,8 @@ qt_add_library(glate_app OBJECT
     sharewidget.h
     systemtraymanager.cpp
     systemtraymanager.h
+    textheight.cpp
+    textheight.h
     theme.cpp
     theme.h
     toursheet.cpp

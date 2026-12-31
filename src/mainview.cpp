@@ -196,6 +196,7 @@ QWidget *footOf(QWidget *pane, QHBoxLayout **row) {
 // ── The mark ────────────────────────────────────────────────────────────────
 
 ModeMark::ModeMark(QWidget *parent) : QPushButton(parent) {
+  setProperty("noFocusRing", true); // it draws its own, which follows the round ends
   setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
   setAttribute(Qt::WA_Hover);
   connect(notifier(), &StyleNotifier::changed, this, qOverload<>(&QWidget::update));

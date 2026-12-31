@@ -115,5 +115,6 @@ add_test(NAME tst_app COMMAND tst_guards anOldVoiceIsKept theKeyboardStaysOnItsR
     historyTakesBackWhatWasRemoved nothingIsLeftOfWhatWasRemoved longTextsAreCutForReading
     languagesHaveCodes theVoiceListIsTypedInto theTextsKeepTheirSizeAndCanBeTakenBack anOldEntryOpensAsItWas
     aRestartKeepsAutoDetect theWindowButtonsAnswerThePointer aCutLanguageKeepsItsLook
+    theTopBarHasOneFocusRing theTextToShareCanBeMadeTaller
     ffmpegGetsOneChain)
 set_tests_properties(tst_app PROPERTIES ENVIRONMENT "${GLATE_TEST_ENV}" LABELS "gui" TIMEOUT 60)

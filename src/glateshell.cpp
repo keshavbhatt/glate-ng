@@ -5,6 +5,7 @@
 #include "LogSink.h"
 #include "Logging.h"
 #include "Mail.h"
+#include "textheight.h"
 
 #include <AppCatalog.h>
 #include <AppLinks.h>
@@ -252,6 +253,7 @@ void GlateShell::showBugReport(const QString& description)
                                    .leftOut = tr("nothing from your translations")});
     sheet->setWidthPx(620);
     sheet->textArea()->setPlainText(m_reportDraft);
+    glate::makeHeightAdjustable(sheet->textArea());
     connect(sheet->textArea(), &QPlainTextEdit::textChanged, this,
             [this, sheet] { m_reportDraft = sheet->textArea()->toPlainText(); });
 

@@ -2003,6 +2003,13 @@
     </message>
 </context>
 <context>
+    <name>glate::textheight</name>
+    <message>
+        <source>Drag to change the height</source>
+        <translation>Trascina per cambiare l'altezza</translation>
+    </message>
+</context>
+<context>
     <name>glate::voices</name>
     <message>
         <source>American</source>

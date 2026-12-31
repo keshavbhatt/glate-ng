@@ -27,6 +27,7 @@
 #include "voices.h"
 
 #include <QAbstractButton>
+#include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
@@ -38,6 +39,7 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QNetworkProxy>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -45,6 +47,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextBlock>
 #include <QTextEdit>
 #include <QToolButton>
 #include <QTranslator>
@@ -1049,6 +1052,72 @@ private Q_SLOTS:
             }
         }
         tk::ui::setTheme(tk::ui::Theme::Light);
+    }
+
+    // The mark and the language boxes draw their own ring; the style's would be a second one.
+    void theTopBarHasOneFocusRing()
+    {
+        m_window = std::make_unique<MainWindow>();
+        m_window->show();
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        const auto* view = m_window->findChild<MainView*>();
+        for (const QWidget* part :
+             std::initializer_list<const QWidget*>{view->mark, view->lang1, view->lang2}) {
+            view->history->setFocus(Qt::OtherFocusReason);
+            QTest::qWait(50);
+            const QRect around(part->mapTo(m_window.get(), QPoint(0, 0)) - QPoint(5, 5),
+                               part->size() + QSize(10, 10));
+            const QImage before = m_window->grab(around).toImage();
+            for (int i = 0; i < 30 && !part->hasFocus(); i++) {
+                QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+            }
+            QVERIFY(part->hasFocus());
+            QTest::qWait(50);
+            const QImage after = m_window->grab(around).toImage();
+            const int middle = before.width() / 2;
+            QVERIFY2(before.pixel(middle, 6) != after.pixel(middle, 6), qPrintable(part->objectName()));
+            for (int y = 0; y < 5; y++) {
+                QCOMPARE(after.pixel(middle, y), before.pixel(middle, y));
+            }
+        }
+        m_window.reset();
+    }
+
+    void theTextToShareCanBeMadeTaller()
+    {
+        MainWindow window;
+        window.resize(900, 900);
+        window.show();
+        // Taller lines than the interface's own font has.
+        auto* share = new Share(QString::fromUtf8("\u0928\u092e\u0938\u094d\u0924\u0947 ").repeated(70),
+                                QStringLiteral("hi"));
+        share->open(&window);
+        auto* area = share->findChild<QPlainTextEdit*>();
+        auto* handle = area->findChild<QWidget*>(QStringLiteral("heightHandle"));
+        QVERIFY(handle != nullptr);
+        QTest::qWait(300);
+        const QTextBlock last = area->document()->lastBlock();
+        const qreal text = area->document()->documentLayout()->blockBoundingRect(last).height();
+        QVERIFY2(area->viewport()->height() >= text,
+                 qPrintable(QStringLiteral("%1 in %2").arg(text).arg(area->viewport()->height())));
+
+        const int before = area->height();
+        const QPoint at = handle->rect().center();
+        const auto drag = [&](int by) {
+            QTest::mousePress(handle, Qt::LeftButton, {}, at);
+            QMouseEvent move(QEvent::MouseMove, at, handle->mapToGlobal(at) + QPoint(0, by), Qt::NoButton,
+                             Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(handle, &move);
+            QTest::mouseRelease(handle, Qt::LeftButton, {}, at);
+        };
+        drag(120);
+        QCOMPARE(area->height(), before + 120);
+        area->appendPlainText(QStringLiteral("more"));
+        QCOMPARE(area->height(), before + 120);
+        drag(-1000);
+        QVERIFY(area->height() < before);
+        QCOMPARE(area->verticalScrollBarPolicy(), Qt::ScrollBarAsNeeded);
     }
 
     void aCutLanguageKeepsItsLook()
