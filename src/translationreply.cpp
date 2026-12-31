@@ -42,7 +42,10 @@ QString fromLines(const QList<QStringList> &lines) {
     const QString end = i + 1 < lines.size() ? QStringLiteral("\n") : QString();
     list.append(QJsonArray{lines.at(i).value(0) + end, lines.at(i).value(1) + end});
   }
-  return QString::fromUtf8(QJsonDocument(QJsonArray{list}).toJson(QJsonDocument::Compact));
+  // Not QJsonArray{list}: MSVC takes that for a copy of the list, not a list with it inside.
+  QJsonArray reply;
+  reply.append(list);
+  return QString::fromUtf8(QJsonDocument(reply).toJson(QJsonDocument::Compact));
 }
 
 } // namespace translationreply
