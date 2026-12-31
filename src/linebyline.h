@@ -20,7 +20,6 @@ public:
 
   // The line asked for is being read, or not any more.
   void setReading(bool reading);
-  [[nodiscard]] int lineCount() const { return int(m_rows.size()); }
 
 signals:
   void readRequested(const QString &translation);

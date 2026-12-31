@@ -15,7 +15,6 @@ public:
   explicit HistorySheet(History *history, QWidget *parent = nullptr);
 
   [[nodiscard]] QLineEdit *searchField() const { return m_search; }
-  [[nodiscard]] int shownRows() const { return int(m_shown.size()); }
 
 protected:
   bool eventFilter(QObject *watched, QEvent *event) override;

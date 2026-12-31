@@ -2,7 +2,6 @@
 #define SYSTEMTRAYMANAGER_H
 
 #include <QIcon>
-#include <QKeySequence>
 #include <QObject>
 #include <QSystemTrayIcon>
 

@@ -1,9 +1,7 @@
 #include "mainwindow.h"
 
 #include <QFile>
-#include <QHBoxLayout>
 #include <QShortcut>
-#include <QUrlQuery>
 
 #include "glateshell.h"
 #include "GlateLicenseConfig.h"
@@ -36,7 +34,6 @@
 #include <QMimeData>
 #include <QPlainTextEdit>
 #include <QScreen>
-#include <QTabWidget>
 #include <QTimer>
 #include <QApplication>
 #include <QClipboard>
@@ -44,7 +41,6 @@
 #include <QScrollBar>
 #include <QTextEdit>
 #include <QToolButton>
-#include <QVBoxLayout>
 
 #include <algorithm>
 #include <memory>
@@ -343,8 +339,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new MainView(t
   m_shell->showWhatsNewIfUpdated();
   m_settings.setValue("firstRun", false);
 }
-
-// TODO skip duplicate history item by checking translationId
 
 void MainWindow::init_history() {
   utils::returnPath("history");

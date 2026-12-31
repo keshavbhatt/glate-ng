@@ -7,9 +7,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QSettings>
-#include <QVariant>
 
-class QComboBox;
 class QLabel;
 
 namespace tk::ui {

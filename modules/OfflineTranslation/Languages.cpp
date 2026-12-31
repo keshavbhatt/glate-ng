@@ -60,12 +60,4 @@ QList<Direction> route(const QString& from, const QString& to)
     return {Direction{.from = from, .to = pivot}, Direction{.from = pivot, .to = to}};
 }
 
-QString knownSource(const QString& from, const QString& lastSource, const QString& to)
-{
-    if (from != u"auto") {
-        return from;
-    }
-    return lastSource == to || lastSource == u"auto" ? QString() : lastSource;
-}
-
 } // namespace glate::offline

@@ -1,7 +1,6 @@
 #include "AppCatalog.h"
 #include "mainwindow.h"
 #include <QApplication>
-#include <QColor>
 #include <QGuiApplication>
 #include <QLocale>
 #include <QLocalServer>

@@ -10,7 +10,6 @@
 #include <QLabel>
 #include <QPaintEvent>
 #include <QPainter>
-#include <QPainterPath>
 #include <QScrollArea>
 #include <QSplitter>
 #include <QSplitterHandle>

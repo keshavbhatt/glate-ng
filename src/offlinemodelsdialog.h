@@ -5,7 +5,6 @@
 #include <QHash>
 #include <QStringList>
 
-class QLabel;
 class QLineEdit;
 
 namespace glate::offline {

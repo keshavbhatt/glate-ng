@@ -2,7 +2,6 @@
 
 #include "Changelog.h"
 #include "Diagnostics.h"
-#include "LogSink.h"
 #include "Logging.h"
 #include "Mail.h"
 #include "textheight.h"
@@ -16,7 +15,6 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
-#include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>

@@ -5,7 +5,6 @@
 #include "ModelManager.h"
 #include "ModelStore.h"
 
-#include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
 #include <QPushButton>

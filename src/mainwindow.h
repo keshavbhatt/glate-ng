@@ -1,11 +1,9 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
-#include <QKeyEvent>
-#include <QMainWindow>
 #include <QAudioOutput>
+#include <QMainWindow>
 #include <QMediaPlayer>
-#include <QScrollBar>
 #include <QTextEdit>
 #include <QPointer>
 
@@ -40,7 +38,7 @@ public:
   ~MainWindow();
 
   // Developer aid for headless verification and store screenshots, driven by
-  // GLATE_DEBUG_* environment variables (see scripts/screenshots.sh). Does
+  // GLATE_DEBUG_* environment variables (see scripts/store-grabs.sh). Does
   // nothing when none is set.
   void debugRun();
 

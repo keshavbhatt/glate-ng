@@ -20,7 +20,6 @@
 #include <QMediaPlayer>
 #include <QPushButton>
 #include <QSettings>
-#include <QSignalBlocker>
 #include <QStandardPaths>
 #include <QUrl>
 

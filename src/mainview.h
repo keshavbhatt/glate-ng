@@ -2,7 +2,6 @@
 
 #include <tk/ui/text.h>
 
-#include <QList>
 #include <QPushButton>
 #include <QToolButton>
 #include <QWidget>
@@ -10,7 +9,6 @@
 #include <functional>
 
 class QComboBox;
-class QHBoxLayout;
 class QLabel;
 class QSplitter;
 class QStackedWidget;
@@ -18,7 +16,6 @@ class QTextEdit;
 class QVBoxLayout;
 
 namespace tk::ui {
-class EmptyState;
 class NoteBox;
 class StatusLine;
 } // namespace tk::ui
@@ -95,7 +92,6 @@ public:
   void clearNote();
   [[nodiscard]] tk::ui::NoteBox *note() const { return m_note; }
 
-  [[nodiscard]] QSplitter *splitter() const { return m_splitter; }
 
 protected:
   void resizeEvent(QResizeEvent *event) override;

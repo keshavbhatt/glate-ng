@@ -3,7 +3,6 @@
 #include <tk/ui/ui.h>
 
 #include <QApplication>
-#include <QHBoxLayout>
 #include <QScrollArea>
 #include <QVBoxLayout>
 

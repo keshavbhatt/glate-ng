@@ -70,7 +70,7 @@
     }
   ],
   "banner": {
-    "icon": "icons/icon-512.png",
+    "icon": "src/icons/app/icon-512.png",
     "title": "Glate",
     "line": "Translator, online and offline",
     "tags": "100+ languages  ·  Text to speech  ·  Line by line",
