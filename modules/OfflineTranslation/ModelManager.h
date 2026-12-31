@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Fetch.h"
 #include "ModelCatalog.h"
 #include "ModelStore.h"
 
@@ -14,7 +15,6 @@
 
 class QFile;
 class QNetworkAccessManager;
-class QNetworkReply;
 
 namespace glate::offline {
 
@@ -38,6 +38,8 @@ public:
 
     // Uses a shared access manager instead of a private one. Call before any request.
     void setNetworkAccessManager(QNetworkAccessManager* network);
+    // How long a server may stay silent, for tests.
+    void setFetchOptions(const Fetch::Options& options);
 
     // The last catalogue fetched, or the cached copy from an earlier run.
     [[nodiscard]] const std::optional<Catalog>& catalog() const { return m_catalog; }
@@ -77,7 +79,8 @@ private:
     ModelStore* m_store;
     QUrl m_catalogUrl;
     QPointer<QNetworkAccessManager> m_network;
-    QPointer<QNetworkReply> m_catalogReply;
+    Fetch* m_catalogFetch = nullptr;
+    Fetch::Options m_fetchOptions;
     std::optional<Catalog> m_catalog;
     QStringList m_queue;
     std::unique_ptr<Download> m_active;

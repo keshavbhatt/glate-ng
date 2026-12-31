@@ -1,27 +1,20 @@
 #include "ModelManager.h"
 
+#include "Fetch.h"
+
 #include <QDir>
 #include <QFile>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QSaveFile>
+
+#include <utility>
 
 namespace glate::offline {
 
 namespace {
 
-constexpr int kTransferTimeoutMs = 30'000;
 constexpr int kCatalogLimitBytes = 4 * 1024 * 1024;
-
-QNetworkRequest requestFor(const QUrl& url)
-{
-    QNetworkRequest request(url);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setTransferTimeout(kTransferTimeoutMs);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Glate"));
-    return request;
-}
 
 // In words for the user; Qt's own go to the log.
 QString reasonOf(const QNetworkReply& reply)
@@ -29,8 +22,9 @@ QString reasonOf(const QNetworkReply& reply)
     qWarning("offline models: request failed with %d, %s", static_cast<int>(reply.error()),
              qUtf8Printable(reply.url().host()));
     const int status = reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    return status == 0 ? ModelManager::tr("No connection to the server")
-                       : ModelManager::tr("The server answered with an error (%1)").arg(status);
+    // Below 400 the error came after a server had sent us on, on the way to the next.
+    return status < 400 ? ModelManager::tr("No connection to the server")
+                        : ModelManager::tr("The server answered with an error (%1)").arg(status);
 }
 
 } // namespace
@@ -40,7 +34,7 @@ struct ModelManager::Download
     ModelEntry entry;
     qsizetype fileIndex = 0;
     qint64 doneBytes = 0; // finished files
-    QPointer<QNetworkReply> reply;
+    std::unique_ptr<Fetch> fetch;
     std::unique_ptr<QFile> file;
     QCryptographicHash hash{QCryptographicHash::Sha256};
     qint64 fileBytes = 0;
@@ -70,15 +64,18 @@ ModelManager::~ModelManager()
 {
     if (m_active) {
         m_active->cancelled = true;
-        if (QNetworkReply* reply = m_active->reply) {
-            reply->abort();
-        }
+        m_active->fetch.reset();
     }
 }
 
 void ModelManager::setNetworkAccessManager(QNetworkAccessManager* network)
 {
     m_network = network;
+}
+
+void ModelManager::setFetchOptions(const Fetch::Options& options)
+{
+    m_fetchOptions = options;
 }
 
 void ModelManager::ensureNetwork()
@@ -106,14 +103,15 @@ void ModelManager::loadCachedCatalog()
 
 void ModelManager::refreshCatalog()
 {
-    if (m_catalogReply) {
+    if (m_catalogFetch) {
         return;
     }
     ensureNetwork();
-    QNetworkReply* reply = m_network->get(requestFor(m_catalogUrl));
-    m_catalogReply = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        reply->deleteLater();
+    m_catalogFetch = new Fetch(m_network, m_catalogUrl, m_fetchOptions, this);
+    connect(m_catalogFetch, &Fetch::finished, this, [this] {
+        Fetch* fetch = std::exchange(m_catalogFetch, nullptr);
+        fetch->deleteLater();
+        QNetworkReply* reply = fetch->reply();
         if (reply->error() != QNetworkReply::NoError) {
             Q_EMIT catalogFailed(reasonOf(*reply));
             return;
@@ -154,8 +152,8 @@ void ModelManager::cancel(const QString& id)
     }
     if (m_active && m_active->entry.id() == id) {
         m_active->cancelled = true;
-        if (QNetworkReply* reply = m_active->reply) {
-            reply->abort(); // finishes through onFileFinished()
+        if (m_active->fetch) {
+            m_active->fetch->abort(); // finishes through onFileFinished()
         }
     }
 }
@@ -238,30 +236,29 @@ void ModelManager::startFile()
     download.hash.reset();
     download.fileBytes = 0;
 
-    QNetworkReply* reply = m_network->get(requestFor(m_catalog->urlFor(file)));
-    download.reply = reply;
-    connect(reply, &QNetworkReply::readyRead, this, &ModelManager::onReadyRead);
-    connect(reply, &QNetworkReply::finished, this, &ModelManager::onFileFinished);
+    download.fetch = std::make_unique<Fetch>(m_network, m_catalog->urlFor(file), m_fetchOptions);
+    connect(download.fetch.get(), &Fetch::readyRead, this, &ModelManager::onReadyRead);
+    connect(download.fetch.get(), &Fetch::finished, this, &ModelManager::onFileFinished);
 }
 
 void ModelManager::onReadyRead()
 {
-    if (!m_active || !m_active->reply) {
+    if (!m_active || !m_active->fetch) {
         return;
     }
     Download& download = *m_active;
     const ModelFile& file = download.entry.files.at(download.fileIndex);
-    const QByteArray chunk = download.reply->readAll();
+    const QByteArray chunk = download.fetch->reply()->readAll();
     download.fileBytes += chunk.size();
     // More bytes than the catalogue promised: the wrong file, stop early.
     if (download.fileBytes > file.size) {
         download.failure = tr("%1 is larger than published").arg(file.name);
-        download.reply->abort();
+        download.fetch->abort();
         return;
     }
     if (download.file->write(chunk) != chunk.size()) {
         download.failure = tr("Cannot write %1: %2").arg(file.name, download.file->errorString());
-        download.reply->abort();
+        download.fetch->abort();
         return;
     }
     download.hash.addData(chunk);
@@ -271,20 +268,17 @@ void ModelManager::onReadyRead()
 
 void ModelManager::onFileFinished()
 {
-    if (!m_active) {
+    if (!m_active || !m_active->fetch) {
         return;
     }
     Download& download = *m_active;
-    QNetworkReply* reply = download.reply;
-    if (reply == nullptr) {
-        return;
-    }
+    QNetworkReply* reply = download.fetch->reply();
     // Bytes that arrived together with the finished signal.
     if (reply->bytesAvailable() > 0 && reply->error() == QNetworkReply::NoError) {
         onReadyRead();
     }
-    reply->deleteLater();
-    download.reply = nullptr;
+    // It is the one that called, so it goes when it has returned.
+    download.fetch.release()->deleteLater();
     download.file->close();
 
     const ModelFile& file = download.entry.files.at(download.fileIndex);

@@ -4,9 +4,12 @@
 #include <QDir>
 #include <QFile>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 
+using glate::offline::Fetch;
 using glate::offline::ModelManager;
 using glate::offline::ModelStore;
 using namespace glate::test;
@@ -19,6 +22,45 @@ void writeFile(const QString& path, const QByteArray& content)
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(content);
 }
+
+// Answers every request with the file of that name in `folder`; a silent one only
+// takes the connection.
+class Server : public QTcpServer
+{
+public:
+    explicit Server(QString folder, bool silent = false)
+        : m_folder(std::move(folder))
+        , m_silent(silent)
+    {
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            QTcpSocket* socket = nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, this, [this, socket] { answer(socket); });
+        });
+    }
+
+    QByteArray lastRequest;
+    int requests = 0;
+
+private:
+    void answer(QTcpSocket* socket)
+    {
+        lastRequest = socket->readAll();
+        ++requests;
+        if (m_silent) {
+            return;
+        }
+        QFile file(m_folder + QString::fromLatin1(lastRequest.split(' ').value(1)));
+        const bool found = file.open(QIODevice::ReadOnly);
+        const QByteArray body = found ? file.readAll() : QByteArray();
+        socket->write((found ? QByteArray("HTTP/1.1 200 OK") : QByteArray("HTTP/1.1 404 Not Found")) +
+                      "\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) +
+                      "\r\n\r\n" + body);
+        socket->disconnectFromHost();
+    }
+
+    QString m_folder;
+    bool m_silent;
+};
 
 } // namespace
 
@@ -133,6 +175,68 @@ private Q_SLOTS:
         manager.refreshCatalog();
         QVERIFY(changed.wait());
         QCOMPARE(manager.updatesAvailable(), QStringList{QStringLiteral("en-de")});
+    }
+
+    // The name leads to an address that never answers; another of its addresses does.
+    void goesOnToAnAddressThatAnswers()
+    {
+        Server dead(m_served, true);
+        Server alive(m_served);
+        QVERIFY(dead.listen(QHostAddress::LocalHost));
+        if (!alive.listen(QHostAddress(QStringLiteral("127.0.0.2")), dead.serverPort())) {
+            QSKIP("no second local address here");
+        }
+        const QString root = QStringLiteral("http://localhost:%1/").arg(dead.serverPort());
+        writeFile(QDir(m_served).filePath(QStringLiteral("catalog.json")),
+                  catalogJson({sampleEntry()}, root));
+
+        ModelStore store(QDir(m_dir.path()).filePath(QStringLiteral("models")));
+        ModelManager manager(&store, QUrl(root + QStringLiteral("catalog.json")));
+        QStringList asked;
+        Fetch::Options options;
+        options.patience = std::chrono::milliseconds(200);
+        options.addresses = [&asked](const QString& host) {
+            asked.append(host);
+            return QList<QHostAddress>{QHostAddress(QStringLiteral("127.0.0.2"))};
+        };
+        manager.setFetchOptions(options);
+        QSignalSpy changed(&manager, &ModelManager::catalogChanged);
+        const QSignalSpy failed(&manager, &ModelManager::catalogFailed);
+        manager.refreshCatalog();
+        QVERIFY(changed.wait());
+        QVERIFY(failed.isEmpty());
+        QCOMPARE(asked, QStringList{QStringLiteral("localhost")});
+        QCOMPARE(dead.requests, 1);
+        QCOMPARE(alive.requests, 1);
+        const QByteArray name = "host: localhost:" + QByteArray::number(dead.serverPort()) + "\r\n";
+        QVERIFY2(alive.lastRequest.toLower().contains(name), alive.lastRequest.constData());
+
+        // The files of a language take the same way.
+        QSignalSpy installed(&manager, &ModelManager::installed);
+        manager.install(QStringLiteral("en-de"));
+        QVERIFY(installed.wait());
+        QCOMPARE(alive.requests, 4);
+    }
+
+    void saysThereIsNoConnectionWhenNoAddressAnswers()
+    {
+        Server dead(m_served, true);
+        QVERIFY(dead.listen(QHostAddress::LocalHost));
+        ModelStore store(QDir(m_dir.path()).filePath(QStringLiteral("models")));
+        ModelManager manager(&store,
+                             QUrl(QStringLiteral("http://localhost:%1/catalog.json").arg(dead.serverPort())));
+        Fetch::Options options;
+        options.patience = std::chrono::milliseconds(100);
+        options.timeout = std::chrono::milliseconds(600);
+        options.addresses = [](const QString&) { return QList<QHostAddress>(); };
+        manager.setFetchOptions(options);
+        QSignalSpy failed(&manager, &ModelManager::catalogFailed);
+        manager.refreshCatalog();
+        QVERIFY(failed.wait());
+        QCOMPARE(failed.first().first().toString(), QStringLiteral("No connection to the server"));
+        // And it can be asked again.
+        manager.refreshCatalog();
+        QVERIFY(failed.wait());
     }
 
     void ignoresUnknownIds()

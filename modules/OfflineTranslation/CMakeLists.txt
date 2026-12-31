@@ -7,6 +7,8 @@ qt_add_library(offline_translation STATIC
     EngineConfig.cpp
     EngineConfig.h
     EngineInterface.h
+    Fetch.cpp
+    Fetch.h
     LanguageDetector.cpp
     LanguageDetector.h
     Languages.cpp
