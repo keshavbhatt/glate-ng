@@ -49,6 +49,7 @@
 #include <QTest>
 #include <QTextBlock>
 #include <QTextEdit>
+#include <QTextLayout>
 #include <QToolButton>
 #include <QTranslator>
 #include <QWindow>
@@ -1099,7 +1100,12 @@ private Q_SLOTS:
         QTest::qWait(300);
         const QTextBlock last = area->document()->lastBlock();
         const qreal text = area->document()->documentLayout()->blockBoundingRect(last).height();
-        QVERIFY2(area->viewport()->height() >= text,
+        // Without a font for the script the text takes more than the six lines it opens with.
+        qreal line = 0;
+        for (int i = 0; i < last.layout()->lineCount(); i++) {
+            line = std::max(line, last.layout()->lineAt(i).height());
+        }
+        QVERIFY2(area->viewport()->height() >= std::min(text, 6 * line),
                  qPrintable(QStringLiteral("%1 in %2").arg(text).arg(area->viewport()->height())));
 
         const int before = area->height();
