@@ -12,13 +12,12 @@
   const kept = () => { try { return localStorage.getItem(KEPT); } catch (e) { return ""; } };
   const keep = v => { try { localStorage.setItem(KEPT, v); } catch (e) { /* file pages may not store */ } };
   d.state.theme = q.get("theme") || (kept() === "light" ? "light" : "dark");
-  const view = { scale: q.get("scale") || "100", win: q.get("win") || "1100", plan: q.get("plan") || "trial", layout: q.get("layout") || "cards" };
+  const view = { scale: q.get("scale") || "100", win: q.get("win") || "1100", plan: q.get("plan") || "trial" };
   const free = () => view.plan === "free"; // the Pro label is for people on Free only
   const PRO = () => (free() ? d.pro() : "");
   const W = () => (view.win === "1024" ? [1024, 640] : [1100, 680]);
   const K = n => `calc(${n}px * var(--k))`;
-  const tightNow = () => W()[0] / scaleNow() < (view.layout === "cards" ? 900 : 800);
-  const cards = () => view.layout === "cards";
+  const tightNow = () => W()[0] / scaleNow() < 900;
   const scaleNow = () => Math.min(Math.max(+d.state.size, 10) / 10 * (+view.scale / 100), 1.6);
   const inl = t => B(t, { kind: "link" });
   const sec = (label, body) => `<div class="k-sec"><span class="t-label">${label}</span>${body}</div>`;
@@ -30,16 +29,14 @@
   const FR = "Le musée ouvre à neuf heures.\nLes billets sont vendus à l'entrée.\n\nLa dernière visite guidée commence à seize heures et dure environ une heure.";
   /* where translations are made: online, offline, or online without a connection */
   const pill = o => { const [cls, icon, word, tip] = o.offline ? ["", "laptop", "Offline", "Translations are made on this computer"] : o.nonet ? ["bad", "circle-alert", "No internet", "The last translation could not reach Google"] : ["on", "globe", "Online", "Translations are made by Google"];
-    return `<button type="button" class="k-btn gl-pill ${cls}${o.pillOpen ? " is-pressed" : ""}" title="${cards() && tightNow() ? word + ". " : ""}${tip}. Click to change.">${I(icon)}${cards() && tightNow() ? "" : `<span>${word}</span>${I("chevron-down")}`}</button>`; };
+    return `<button type="button" class="k-btn gl-pill ${cls}${o.pillOpen ? " is-pressed" : ""}" title="${tightNow() ? word + ". " : ""}${tip}. Click to change.">${I(icon)}${tightNow() ? "" : `<span>${word}</span>${I("chevron-down")}`}</button>`; };
   const lang = (o, n) => { const v = n === 1 ? o.from || "English" : o.to || "French"; return d.combo({ value: v, lead: tightNow() ? null : v === "Auto Detect" ? "wand" : "languages" }); };
   const swap = o => flat("arrow-left-right", o.from === "Auto Detect" ? "Choose the language of the text to swap the two" : "Swap the languages", "Ctrl+Shift+X", o.from === "Auto Detect" ? "disabled" : "");
   function bar(o) {
     const tight = tightNow();
     const views = B(tight ? "" : "History", { kind: "flat", icon: "history", tip: "History", key: "Ctrl+H" }) + B(tight ? "" : "Line by line", { kind: "flat", icon: "line-by-line", tip: "Line by line", key: "Ctrl+L", state: o.text ? "" : "disabled" });
     const menu = B("", { kind: "flat", icon: "menu", tip: "Main menu", key: "F10", state: o.menuOpen ? "pressed" : "" });
-    if (cards()) return `<div class="k-toolbar gl-bar"><div class="side">${views}</div><div class="gl-pair${tight ? " tight" : ""}">${lang(o, 1)}${swap(o)}${lang(o, 2)}</div><div class="side end">${pill(o)}${menu}</div></div>`;
-    return `<div class="k-toolbar gl-bar"><div class="side">${B(tight ? "" : "History", { kind: "flat", icon: "history", tip: "History", key: "Ctrl+H" })}${B(tight ? "" : "Line by line", { kind: "flat", icon: "line-by-line", tip: "Line by line", key: "Ctrl+L", state: o.text ? "" : "disabled" })}</div>${pill(o)}
-      <div class="side end">${B("", { kind: "flat", icon: "menu", tip: "Main menu", key: "F10", state: o.menuOpen ? "pressed" : "" })}</div></div>`;
+    return `<div class="k-toolbar gl-bar"><div class="side">${views}</div><div class="gl-pair${tight ? " tight" : ""}">${lang(o, 1)}${swap(o)}${lang(o, 2)}</div><div class="side end">${pill(o)}${menu}</div></div>`;
   }
   const flat = (icon, tip, key, state) => B("", { kind: "flat", icon, tip, key, state });
   /* o: text, result, html (in place of the result), caption, from, to, offline, focus, reading (1 or 2), working, old, over, note, menuOpen, pop, sheet, toast */
@@ -48,27 +45,18 @@
     const n = o.over || (o.text || "").length;
     const left = `<div class="gl-pane"><div class="gl-text${o.text ? "" : " ph"}"><div class="in">${o.text ? esc(o.text) : (o.focus ? `<i class="gl-caret"></i>` : "") + "Type or paste the text to translate"}</div></div></div>`;
     const right = `<div class="gl-pane">${o.html ? `<div class="gl-mid">${o.html}</div>` : `<div class="gl-text${o.result ? (o.old ? " old" : "") : " ph"}">${o.result ? esc(o.result) : "The translation appears here"}</div>`}${o.caption ? `<div class="gl-cap">${o.caption}</div>` : ""}</div>`;
-    const go = B("", { kind: "primary", icon: "arrow-right", tip: o.working ? "Translating" : o.offline ? "Translate offline" : "Translate", key: "Shift+Enter", state: o.working ? "busy" : off }).replace('class="k-btn', 'class="gl-go k-btn');
     const tight = tightNow();
-    /* one bar under both texts: each text's tools at its outer end, the languages around Swap */
     const count = `<span class="count" title="${n.toLocaleString("en")} of 5,000 characters">${n.toLocaleString("en")}${tight ? "" : " / 5,000"}</span>`;
-    const langs = `<div class="gl-langs"><div class="half">${flat(o.reading === 1 ? "square" : "volume-2", o.reading === 1 ? "Stop reading" : "Read the text aloud", "", off)}${flat("clipboard-paste", "Paste", "Ctrl+Shift+V")}${flat("x", "Clear both texts", "Ctrl+Backspace", off)}${count}<span class="grow"></span>${d.combo({ value: o.from || "English", lead: tight ? null : o.from === "Auto Detect" ? "wand" : "languages" })}</div>
-      ${flat("arrow-left-right", o.from === "Auto Detect" ? "Choose the language of the text to swap the two" : "Swap the languages", "Ctrl+Shift+X", o.from === "Auto Detect" ? "disabled" : "")}
-      <div class="half">${d.combo({ value: o.to || "French", lead: tight ? null : "languages" })}<span class="grow"></span>${flat("copy", "Copy the translation", "Ctrl+Shift+C", none)}${flat("share-2", "Share or export", "Ctrl+Shift+S", none)}${flat(o.reading === 2 ? "square" : "volume-2", o.reading === 2 ? "Stop reading" : "Read the translation aloud", "", none)}</div></div>`;
-    if (cards()) {
-      const read = k => flat(o.reading === k ? "square" : "volume-2", o.reading === k ? "Stop reading" : k === 1 ? "Read the text aloud" : "Read the translation aloud", "", k === 1 ? off : none);
-      const foot1 = `<div class="gl-foot">${read(1)}${flat("clipboard-paste", "Paste", "Ctrl+Shift+V")}${flat("x", "Clear both texts", "Ctrl+Backspace", off)}<span class="grow"></span>${count}${B("Translate", { kind: "primary", tip: o.offline ? "Translate offline" : "Translate", key: "Shift+Enter", state: o.working ? "busy" : off })}</div>`;
-      const foot2 = o.html ? "" : !o.result ? `<div class="gl-foot"></div>` : `<div class="gl-foot">${read(2)}${flat("copy", "Copy the translation", "Ctrl+Shift+C", none)}${flat("share-2", "Share or export", "Ctrl+Shift+S", none)}</div>`;
-      return d.win({ w, h, main: bar(o) + (o.note ? `<div class="gl-top">${o.note}</div>` : "") + `<div class="gl-body cards">${left.replace(/<\/div>$/, foot1 + "</div>")}${right.replace(/<\/div>$/, foot2 + "</div>")}</div>` + (o.pop || ""),
-        winOverlay: o.sheet || (o.toast ? `<span class="gl-toast">${o.toast}</span>` : ""), winOverlayAt: o.sheet ? "" : "bottom" });
-    }
-    return d.win({ w, h, main: bar(o) + (o.note ? `<div class="gl-top">${o.note}</div>` : "") + `<div class="gl-body line">${left}<div class="gl-gutter">${go}</div>${right}</div>${langs}` + (o.pop || ""),
+    const read = k => flat(o.reading === k ? "square" : "volume-2", o.reading === k ? "Stop reading" : k === 1 ? "Read the text aloud" : "Read the translation aloud", "", k === 1 ? off : none);
+    const foot1 = `<div class="gl-foot">${read(1)}${flat("clipboard-paste", "Paste", "Ctrl+Shift+V")}${flat("x", "Clear both texts", "Ctrl+Backspace", off)}<span class="grow"></span>${count}${B("Translate", { kind: "primary", tip: o.offline ? "Translate offline" : "Translate", key: "Shift+Enter", state: o.working ? "busy" : off })}</div>`;
+    const foot2 = o.html ? "" : !o.result ? `<div class="gl-foot"></div>` : `<div class="gl-foot">${read(2)}${flat("copy", "Copy the translation", "Ctrl+Shift+C", none)}${flat("share-2", "Share or export", "Ctrl+Shift+S", none)}</div>`;
+    return d.win({ w, h, main: bar(o) + (o.note ? `<div class="gl-top">${o.note}</div>` : "") + `<div class="gl-body">${left.replace(/<\/div>$/, foot1 + "</div>")}${right.replace(/<\/div>$/, foot2 + "</div>")}</div>` + (o.pop || ""),
       winOverlay: o.sheet || (o.toast ? `<span class="gl-toast">${o.toast}</span>` : ""), winOverlayAt: o.sheet ? "" : "bottom" });
   }
   const done = (o = {}) => main(Object.assign({ text: EN, result: FR }, o));
   const over = s => () => done({ sheet: s });
   const FIRST = () => `<div class="k-empty"><span class="t-heading">Welcome to Glate</span><p>Translate text and listen to it, online or on this computer.</p>
-    <div class="gl-steps"><div>${I("type")}<span>Type or paste on the left, then press ${d.kbd("Shift+Enter")}${cards() ? " or Translate" : " or the arrow"}.</span></div><div>${I("arrow-left-right")}<span>Pick both languages ${cards() ? "above" : "under"} the texts. The button between them swaps the two.</span></div><div>${I("laptop")}<span>Download a language in Settings to translate it without internet. ${PRO()}</span></div></div>
+    <div class="gl-steps"><div>${I("type")}<span>Type or paste on the left, then press ${d.kbd("Shift+Enter")} or Translate.</span></div><div>${I("arrow-left-right")}<span>Pick both languages above the texts. The button between them swaps the two.</span></div><div>${I("laptop")}<span>Download a language in Settings to translate it without internet. ${PRO()}</span></div></div>
     <div class="acts">${B("Take the tour", { icon: "sparkles" })}</div></div>`;
   const LIMIT = { kind: "bad", icon: "circle-alert", title: "Google is limiting requests", text: "Google refuses new translations from this computer for now. Try again in a few minutes, or translate offline." };
   const bad = (title, text, actions) => d.empty({ kind: "bad", icon: "circle-alert", title, text, actions });
@@ -76,7 +64,7 @@
   /* ---- menus ---- */
   const MENU = () => [{ t: "Settings", icon: "settings", key: "Ctrl+," }, { t: "Offline languages...", icon: "laptop" }, { t: "Account", icon: "user", key: free() ? "Free" : "" }, "-",
     { t: "Welcome tour", icon: "sparkles" }, { t: "Keyboard shortcuts", icon: "keyboard", key: "F1" }, { t: "What's new", icon: "newspaper" }, { t: "Report a problem", icon: "bug" }, { t: "Open log folder", icon: "folder" }, { t: "Donate", icon: "heart" }, { t: "About Glate", icon: "info" }, { t: "More apps from Ktechpit", icon: "layout-grid" }, "-", { t: "Quit", icon: "power", key: "Ctrl+Q" }];
-  const pop = (under, html, lead) => `<div class="gl-pop" data-under="${under}"${lead ? " data-lead" : ""}>${html}</div>`;
+  const pop = (under, html) => `<div class="gl-pop" data-under="${under}">${html}</div>`;
 
   /* ---- history ---- */
   const H = [["The museum opens at nine. Tickets are sold at the entrance.", "Le musée ouvre à neuf heures. Les billets sont vendus à l'entrée.", "English to French", "Today, 14:32"],
@@ -214,9 +202,9 @@
 
   /* ---- the pages: [title, why, draw, alone (no window around it)] ---- */
   const SCREENS = {
-    main: () => [["The language boxes, soft like Online", "First as they are now, then the proposal: at rest, with a language found by itself, under the pointer.", () => `<div class="gl-try">${[["Now", "gl-was", {}], ["Proposal", "", {}], ["", "", { from: "English (detected)", to: "Hindi" }], ["", "gl-over", { from: "Auto Detect" }]].map(([t, c, o]) => `<span class="t-label">${t}</span><div class="${c}">${bar(Object.assign({ text: EN }, o))}</div>`).join("")}</div>`, 1], ["A translation", "", () => done()], ["The first start", "", () => main({ from: "Auto Detect", html: FIRST(), focus: 1 })], ["Empty, later", "Translate waits for text.", () => main({ from: "Auto Detect" })], ["Translating", "The last translation stays, paler, until the new one is there.", () => done({ working: 1, old: 1 })],
+    main: () => [["A translation", "", () => done()], ["The first start", "", () => main({ from: "Auto Detect", html: FIRST(), focus: 1 })], ["Empty, later", "Translate waits for text.", () => main({ from: "Auto Detect" })], ["Translating", "The last translation stays, paler, until the new one is there.", () => done({ working: 1, old: 1 })],
       ["Reading aloud", "", () => done({ reading: 2 })], ["Copied", "", () => done({ toast: d.toast("Translation copied") })], ["A long text", "Both texts scroll; the bars stay.", () => main({ text: Array(6).fill(EN).join("\n\n"), result: Array(6).fill(FR).join("\n\n") })], ["Text over the limit", "Today the end of the text is cut off without a word.", () => main({ text: Array(6).fill(EN).join("\n\n"), over: 5000, note: d.note("warn", "Glate translates 5,000 characters at a time. The last 214 were left out.", { action: "Put the rest in next" }) })]],
-    offline: () => [["Online", "", () => done()], ["The mark opens the choice", "", () => done({ pillOpen: 1, pop: pop(".gl-pill", d.menu([{ t: "Translate online", on: 1, key: "Google" }, { t: "Translate offline", icon: "laptop", pro: free(), key: "This computer" }, "-", { t: "Offline languages...", icon: "languages" }]), !cards()) })], ["Offline mode on", "", () => done({ offline: 1, caption: d.line("", "Translated on this computer", { icon: "laptop" }) })], ["Google refuses, the languages are here", "Translated on this computer without asking, as today.", () => done({ caption: d.line("", "Google is limiting requests, so this was translated on this computer", { icon: "laptop" }) })],
+    offline: () => [["Online", "", () => done()], ["The mark opens the choice", "", () => done({ pillOpen: 1, pop: pop(".gl-pill", d.menu([{ t: "Translate online", on: 1, key: "Google" }, { t: "Translate offline", icon: "laptop", pro: free(), key: "This computer" }, "-", { t: "Offline languages...", icon: "languages" }])) })], ["Offline mode on", "", () => done({ offline: 1, caption: d.line("", "Translated on this computer", { icon: "laptop" }) })], ["Google refuses, the languages are here", "Translated on this computer without asking, as today.", () => done({ caption: d.line("", "Google is limiting requests, so this was translated on this computer", { icon: "laptop" }) })],
       ["A language is missing", "", () => main({ text: EN, offline: 1, to: "Japanese", sheet: needAsk() })], ["Auto Detect offline: the language is found", "The language box names it, so a wrong guess is seen and can be changed there.", () => done({ offline: 1, from: "English (detected)", caption: d.line("", "Translated on this computer", { icon: "laptop" }) })],
       ["Auto Detect offline: too short to be sure", "Glate asks instead of guessing. One press translates.", () => main({ text: "Taxi", offline: 1, from: "Auto Detect", html: d.empty({ icon: "languages", title: "Which language is this?", text: "The text is too short to tell. Choose one, or write a little more.", actions: ["English", "French", "German"].map(t => B(t)).join("") + B("Another...", { kind: "flat", tip: "Opens the list of languages under your text" }) }) })],
       ["Auto Detect offline: found, but not downloaded", "", () => main({ text: "Muzeum otwiera się o dziewiątej.\nBilety są sprzedawane przy wejściu.", offline: 1, from: "Polish (detected)", to: "English", sheet: needAsk("Polish", "This looks like Polish. Polish to English needs one download of 32 MB.") })]],
@@ -241,7 +229,7 @@
       if (!a) return;
       const box = p.offsetParent.getBoundingClientRect(), r = a.getBoundingClientRect();
       p.style.top = (r.bottom - box.top + 2) + "px";
-      if ("lead" in p.dataset) p.style.left = (r.left - box.left) + "px"; else p.style.right = (box.right - r.right) + "px";
+      p.style.right = (box.right - r.right) + "px";
     });
   }
 
@@ -250,7 +238,7 @@
     document.body.classList.add("dspage");
     const S = d.state;
     const radios = (name, opts, cur) => opts.map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}"${cur === v ? " checked" : ""}> ${t}</label>`).join("");
-    document.body.innerHTML = `<div class="ctl"><span><a href="index.html">All screens</a>${o.before ? `<a href="v1/${o.before}">Before the design system</a>` : ""}</span>
+    document.body.innerHTML = `<div class="ctl"><span><a href="index.html">All screens</a></span>
       <span><b>Theme</b>${radios("theme", [["dark", "dark"], ["light", "light"]], S.theme)}</span>
       <span><b>Desktop text</b>${radios("size", [["10", "10 pt"], ["11", "11 pt"], ["13", "13 pt"]], S.size)}</span>
       <span><b>Size of text and controls</b>${radios("scale", [["100", "100%"], ["110", "110%"], ["125", "125%"], ["150", "150%"]], view.scale)}</span>
