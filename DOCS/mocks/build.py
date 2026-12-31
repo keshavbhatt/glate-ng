@@ -39,6 +39,7 @@ PAGES = [
     ("share", "", "Share or export", "Email, link, audio, text file", [
         "Each way to share is a row that says what it does. What happened shows on the same row instead of in a box at the bottom.",
         "The link row says that anyone with the link can read the text.",
+        "<b>Changed 2026-12-31, at your word:</b> the text can be made taller, by a small handle at its lower edge. The same in Report a problem.",
         "<b>Changed 2026-12-31, after the audit:</b> a failed export says so in one line, since Try again stands beside it.",
         PRO_LABEL]),
     ("languages", "", "Offline languages", "Download, update, remove", [
