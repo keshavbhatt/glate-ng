@@ -13,8 +13,7 @@ hides breakage that only shows up in the snap.
 runs against `kf6-core24`, as in omnidict. `cmake/SnapSdkWorkaround.cmake` keeps the SDK's
 generic `/usr/include` from shadowing the host libc headers. The scripts prefer the cmake snap
 because the SDK's library path breaks the host cmake on rolling distributions (libarchive).
-Windows has no CI build (owner, 2026-10-23); the code still builds there with the official Qt
-installer, by hand.
+Windows is built in CI for the Microsoft Store (ADR-016).
 
 **Consequences.** Developers need three snaps: `kde-qt6-core24-sdk`, `kf6-core24` and `cmake`.
 
@@ -113,8 +112,8 @@ arm64 on every push to `main` that touches the app and publishes it to `edge` wi
 version `X.Y.Z+git<hash>`; a `vX.Y.Z` tag publishes `X.Y.Z` straight to `stable` (owner,
 2026-10-22: edge is the testing channel, so a tag is the decision to ship; omnidict does the
 same since its ADR-021). The tag must equal `project(VERSION)`, checked by both workflows.
-The tag workflow (`release.yml`) makes the GitHub release (no Windows build since
-2026-10-23, owner: CI minutes are limited);
+The tag workflow (`release.yml`) makes the GitHub release (the Windows package goes to the
+Microsoft Store, ADR-016);
 the snap and the Flatpak no longer go there (owner, 2026-10-22: Flathub already publishes
 the Flatpak). Flathub follows tags through the manifest's `x-checker-data`. Publishing is gated by the `SNAPCRAFT_STORE_CREDENTIALS` secret
 and the `PUBLISH_TO_STORE` repository variable. As in omnidict, builds are not kept as
@@ -285,3 +284,23 @@ as sheets inside the window. The screens follow the mocks in `DOCS/mocks`, appro
 bar. Glyphs the module lacks are in `src/icons/glyphs`. `src/` is built as `glate_app`, so
 `tests/tst_guards.cpp` opens the real window and every sheet in six looks and runs the module's
 guards on them; with `GLATE_GRAB_DIR` set it saves a picture of each.
+
+## ADR-016: Glate for Windows is an MSIX in the Microsoft Store (2026-12-31)
+
+**Context.** The Windows build in CI had been dropped on 2026-10-23 to save CI minutes. The owner
+asked for the Microsoft Store with 4.7.1. The other Ktechpit apps are there as MSIX packages.
+
+**Decision.** `.github/workflows/windows.yml` builds with MSVC and the official Qt, runs the tests
+and makes two packages with `scripts/ci/package-windows.ps1`: an unsigned one for Partner Center,
+which signs it, and a test-signed one to try. It runs for version tags, by hand and for branches
+named `windows...`, not for every push. The packages wait in a draft release (`ci-windows-<ref>`);
+the owner uploads the one of the tagged commit. The NSIS installer is gone.
+ffmpeg, which writes the audio files, is not part of Windows: vcpkg builds `ffmpeg.exe` with LAME
+and without GPL parts, and the package carries it beside `glate.exe`.
+Windows shows no app what is selected in another one, so Quick Translate takes the copied text there,
+and says so.
+
+**Consequences.** A `THIRD_PARTY.md` row for ffmpeg and LAME. The package's name and publisher are
+the ones Partner Center gives (`packaging/windows/AppxManifest.xml.in`). The store text is written
+from the metainfo by the studio's `msstore_listing.py`. The engine must use the same C++ runtime as
+Qt (`/MD`); the packing script refuses one that does not.

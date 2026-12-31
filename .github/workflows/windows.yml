@@ -1,0 +1,112 @@
+# Builds and tests Glate on Windows (MSVC, the official Qt) and packs it as an MSIX for the
+# Microsoft Store (DOCS/DECISIONS.md ADR-016). It runs for version tags, by hand, and for pushes
+# to a branch named windows..., where a change is tried; not for every push to main, since CI
+# minutes are limited. The package of a tagged commit is uploaded in Partner Center by hand.
+name: windows
+
+on:
+  push:
+    branches: ['windows*']
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  msix:
+    name: MSVC, MSIX for the Microsoft Store
+    permissions:
+      contents: write # the CI draft release
+    runs-on: windows-2022
+    env:
+      QT_VERSION: "6.11.2"
+      FFMPEG_TRIPLET: x64-windows-static-md-release
+      # The engine's bundled PCRE2 is configured during the build, with the default generator
+      # unless this names another; and its build declares an old CMake minimum.
+      CMAKE_GENERATOR: Ninja
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: The tag must match project(VERSION)
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          project=$(sed -nE 's/^project\(glate VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          [ "${GITHUB_REF_NAME#v}" = "$project" ] || { echo "::error::tag $GITHUB_REF_NAME, project $project"; exit 1; }
+
+      # aqtinstall cannot read Qt 6.11's per-compiler Windows repository yet; fetch-qt.py
+      # reads it and checks every archive's SHA-1.
+      - name: Qt
+        shell: pwsh
+        run: |
+          $prefix = python scripts/ci/fetch-qt.py --host windows_x86 --version $env:QT_VERSION `
+            --compiler msvc2022_64 --modules qtbase qtsvg qtmultimedia qttools qttranslations --dest C:/Qt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "CMAKE_PREFIX_PATH=$prefix" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$prefix/bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      # vcpkg's own cache of what it built, so ffmpeg is compiled only when its recipe changes.
+      - name: Cache ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: ffmpeg-${{ env.FFMPEG_TRIPLET }}-${{ hashFiles('.github/workflows/windows.yml') }}
+          restore-keys: ffmpeg-${{ env.FFMPEG_TRIPLET }}-
+
+      # Only what turns speech into an audio file, and no GPL part.
+      - name: ffmpeg
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          $env:VCPKG_BINARY_SOURCES = "clear;files,$PWD/vcpkg-cache,readwrite"
+          Push-Location $env:RUNNER_TEMP
+          vcpkg install "ffmpeg[core,ffmpeg,avcodec,avdevice,avfilter,avformat,swresample,mp3lame]:$env:FFMPEG_TRIPLET"
+          $code = $LASTEXITCODE
+          Pop-Location
+          exit $code
+
+      - name: Cache the translation engine checkout
+        uses: actions/cache@v4
+        with:
+          path: third_party/translations
+          key: translations-engine-windows-${{ hashFiles('cmake/FetchTranslationsEngine.cmake') }}
+
+      - name: Cache the test models
+        uses: actions/cache@v4
+        with:
+          path: third_party/test-models
+          key: test-models-${{ hashFiles('tools/models/models.lock.json') }}
+          enableCrossOsArchive: true
+
+      - name: Test models (en-de, de-en)
+        run: python tools/models/models.py install third_party/test-models en-de de-en
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGLATE_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        env:
+          # The offscreen platform reads fonts from a folder; the system's fonts give the text
+          # the sizes it has on Windows.
+          QT_QPA_FONTDIR: C:/Windows/Fonts
+        run: ctest --test-dir build --output-on-failure -j 4
+
+      - name: Package (MSIX)
+        shell: pwsh
+        run: scripts/ci/package-windows.ps1 -Build build -Out dist-windows
+
+      # The packages go to this branch's draft release (scripts/ci/ci-draft.sh), which only people
+      # with write access see; release files do not use the Actions artifact storage allowance.
+      - name: Keep the packages in the CI draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/ci-draft.sh windows dist-windows

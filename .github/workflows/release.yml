@@ -1,7 +1,7 @@
 # A version tag (v1.2.3) becomes a GitHub release with generated notes
 # (DOCS/DECISIONS.md ADR-007). The snap for the tag goes to the stable channel through
-# snap.yml; Flathub builds the tag itself through its x-checker-data. There is no Windows
-# build in CI (owner, 2026-10-23).
+# snap.yml; Flathub builds the tag itself through its x-checker-data. The Windows
+# package is made by windows.yml (ADR-016).
 name: release
 
 on:

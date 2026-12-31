@@ -32,6 +32,13 @@ tagging it (`snap refresh glate --edge`).
    (`GLATE_ENGINE_COMMIT`) or the CLD2 pin (`GLATE_CLD2_COMMIT`) changed, update the engine archives in that pull request with
    `python3 tools/flathub/engine_sources.py`.
 
+5. Microsoft Store: `windows.yml` leaves the package of the tag in the draft release
+   `ci-windows-vX.Y.Z` (`python3 ../studio/scripts/fetch_ci_build.py glate --branch vX.Y.Z`).
+   Upload `Glate-X.Y.Z-x64.msix` in Partner Center, with the text of
+   `packaging/windows/store-listing.md`. To try a change first, push it to a branch named
+   `windows...` or start the workflow by hand; `INSTALL-TEST.txt` says how to install the
+   test-signed package.
+
 ## One-time setup for publishing
 
 - Secret `SNAPCRAFT_STORE_CREDENTIALS`: the output of
