@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(glate VERSION 4.7.0 LANGUAGES CXX)
+project(glate VERSION 4.7.1 LANGUAGES CXX)
 
 # ---------------------------------------------------------------------------
 # Options
@@ -19,7 +19,7 @@ include(Warnings)
 
 # ---------------------------------------------------------------------------
 # Qt. Linux dev builds use 6.11 from the kde-qt6-core24-sdk snap, the Qt the
-# snap ships (ADR-001); Windows CI installs 6.10.
+# snap ships (ADR-001); the Windows build installs the same version.
 # ---------------------------------------------------------------------------
 set(QT_NO_PRIVATE_MODULE_WARNING ON) # ktechpit-style uses GuiPrivate
 set(GLATE_QT_MIN_VERSION "6.10" CACHE STRING "Minimum required Qt6 version")

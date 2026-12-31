@@ -137,6 +137,16 @@
   </keywords>
 
   <releases>
+    <release version="4.7.1" date="2027-01-01">
+      <description>
+        <p>Offline languages load and download more reliably.</p>
+        <ul>
+          <li>The list of offline languages no longer stops for half a minute and ends in "The server answered with an error (302)". When a server address does not answer, Glate goes on to the next one by itself.</li>
+          <li>Downloads of offline languages do the same.</li>
+          <li>The other apps shown in About have their own icons, the new ones too.</li>
+        </ul>
+      </description>
+    </release>
     <release version="4.7.0" date="2026-12-31">
       <description>
         <p>A new look, language detection that works offline, and a voice of its own for each language.</p>

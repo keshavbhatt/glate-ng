@@ -169,5 +169,7 @@
   "readme": {
     "path": "README.md",
     "images": "dist/screenshots/store"
-  }
+  },
+  "listing": "packaging/windows/store-listing.md",
+  "tile": "src/icons/app/com.ktechpit.glate.svg"
 }
