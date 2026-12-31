@@ -6,6 +6,7 @@
 #include "GlateLicenseConfig.h"
 #include "ModelManager.h"
 #include "ModelStore.h"
+#include "WindowChrome.h"
 #include "accountdialog.h"
 #include "audioexportdialog.h"
 #include "glateshell.h"
@@ -25,13 +26,16 @@
 #include "utils.h"
 #include "voices.h"
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDir>
+#include <QEnterEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QMainWindow>
 #include <QMenu>
 #include <QNetworkProxy>
 #include <QPushButton>
@@ -1018,6 +1022,47 @@ private Q_SLOTS:
         QSettings().remove(QStringLiteral("lastTranslation"));
         QSettings().setValue(QStringLiteral("lang1"), 0);
         store->clear();
+    }
+
+    void theWindowButtonsAnswerThePointer()
+    {
+        for (const auto theme : {tk::ui::Theme::Light, tk::ui::Theme::Dark}) {
+            tk::ui::setTheme(theme);
+            QMainWindow window;
+            WindowChrome::install(&window, {});
+            window.resize(400, 200);
+            window.show();
+            const auto* strip = window.findChild<QWidget*>(QStringLiteral("AppChromeTitleBar"));
+            QVERIFY(strip != nullptr);
+            const auto buttons = strip->findChildren<QAbstractButton*>();
+            QCOMPARE(buttons.size(), 3);
+            for (QAbstractButton* button : buttons) {
+                const auto shade = [&] { return button->grab().toImage().pixelColor(8, 15).lightness(); };
+                const int before = shade();
+                const QPointF middle = button->rect().center();
+                QEnterEvent enter(middle, middle, middle);
+                QCoreApplication::sendEvent(button, &enter);
+                QVERIFY2(std::abs(shade() - before) >= 10, qPrintable(button->toolTip()));
+                QEvent leave(QEvent::Leave);
+                QCoreApplication::sendEvent(button, &leave);
+                QCOMPARE(shade(), before);
+            }
+        }
+        tk::ui::setTheme(tk::ui::Theme::Light);
+    }
+
+    void aCutLanguageKeepsItsLook()
+    {
+        m_window = std::make_unique<MainWindow>();
+        m_window->show();
+        QComboBox* box = m_window->findChild<MainView*>()->lang1;
+        const auto edge = [box] { return box->grab().toImage().pixelColor(2, box->height() / 2); };
+        const QColor whole = edge();
+        QVERIFY(box->toolTip().isEmpty());
+        box->setFixedWidth(70);
+        QVERIFY(!box->toolTip().isEmpty());
+        QCOMPARE(edge(), whole);
+        m_window.reset();
     }
 
     void ffmpegGetsOneChain()

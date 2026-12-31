@@ -55,10 +55,11 @@ protected:
 
     // Hover / pressed background.
     if (m_hover || isDown()) {
-      QColor bg = (m_kind == Close) ? QColor(0xe0, 0x46, 0x46)
-                                    : palette().color(QPalette::Midlight);
-      if (isDown())
-        bg = bg.darker(115);
+      // A tint of the text: a palette's Midlight is the bar's own colour in a light theme.
+      QColor bg = fg;
+      bg.setAlphaF(isDown() ? 0.16F : 0.09F);
+      if (m_kind == Close)
+        bg = isDown() ? QColor(0xc3, 0x3d, 0x3d) : QColor(0xe0, 0x46, 0x46);
       QPainterPath path;
       path.addRoundedRect(QRectF(rect()).adjusted(2.5, 2.5, -2.5, -2.5), 5, 5);
       p.fillPath(path, bg);
@@ -81,12 +82,12 @@ protected:
       break;
     case MaximizeRestore:
       if (m_maximized) {
-        // Two overlapped squares = "restore".
+        // Two overlapped squares = "restore": of the one behind only what is seen.
         const qreal o = 2.0;
-        p.drawRect(QRectF(c.x() - s + o, c.y() - s - o, 2 * s, 2 * s));
-        p.fillRect(QRectF(c.x() - s - o, c.y() - s + o, 2 * s, 2 * s),
-                   palette().color(m_hover || isDown() ? QPalette::Midlight
-                                                       : QPalette::Window));
+        const QPointF behind[] = {{c.x() - s + o, c.y() - s + o}, {c.x() - s + o, c.y() - s - o},
+                                  {c.x() + s + o, c.y() - s - o}, {c.x() + s + o, c.y() + s - o},
+                                  {c.x() + s - o, c.y() + s - o}};
+        p.drawPolyline(behind, 5);
         p.drawRect(QRectF(c.x() - s - o, c.y() - s + o, 2 * s, 2 * s));
       } else {
         p.drawRect(QRectF(c.x() - s, c.y() - s, 2 * s, 2 * s));

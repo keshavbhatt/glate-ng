@@ -85,9 +85,10 @@ QTextEdit *textArea(const QString &placeholder, const QString &name, QWidget *pa
 }
 
 // A language in the top bar: soft and round like the mark beside it, not a field with an outline.
+// It is drawn by a face over the box, since ktechpit-style paints a box with a cut text itself.
 class LanguageBox : public QComboBox {
 public:
-  explicit LanguageBox(QWidget *parent) : QComboBox(parent) {
+  explicit LanguageBox(QWidget *parent) : QComboBox(parent), m_face(new Face(this)) {
     setAttribute(Qt::WA_Hover);
     connect(notifier(), &StyleNotifier::changed, this, qOverload<>(&QWidget::update));
     connect(this, &QComboBox::currentTextChanged, this, [this] { nameWhenCut(); });
@@ -96,12 +97,30 @@ public:
 protected:
   void resizeEvent(QResizeEvent *event) override {
     QComboBox::resizeEvent(event);
+    m_face->setGeometry(rect());
     nameWhenCut();
   }
 
-  void paintEvent(QPaintEvent *) override {
+  void paintEvent(QPaintEvent *) override {}
+
+private:
+  class Face : public QWidget {
+  public:
+    explicit Face(LanguageBox *box) : QWidget(box), m_box(box) {
+      setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
+  protected:
+    void paintEvent(QPaintEvent *) override { m_box->draw(this); }
+
+  private:
+    LanguageBox *m_box;
+  };
+
+  void draw(QWidget *face) const {
     const Tokens &look = tokens();
-    QPainter painter(this);
+    QPainter painter(face);
+    painter.fillRect(rect(), look.bg);
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
     painter.setBrush(look.fill);
@@ -135,7 +154,6 @@ protected:
                      fontMetrics().elidedText(currentText(), Qt::ElideRight, words.width()));
   }
 
-private:
   int edge() const { return width() < scaled(130) ? scaled(10) : scaled(14); }
 
   QRect wordsRect() const {
@@ -148,6 +166,8 @@ private:
     const bool cut = fontMetrics().horizontalAdvance(currentText()) > wordsRect().width();
     setToolTip(cut ? currentText() : QString());
   }
+
+  Face *m_face;
 };
 
 QComboBox *languageBox(const QString &name, QWidget *parent) {
