@@ -18,6 +18,7 @@ PAGES = [
         "New: while a text is translated the last one stays, paler, and Translate shows a ring. Copy says it copied.",
         ASK + "a text over 5,000 characters is cut off silently today. Here a line says how much was left out, with a button that puts the rest in next.",
         ASK + "the icon and the name Glate leave the bar, since the title bar above says both. History and Line by line move to the left.",
+        "<b>Proposed 2026-12-31, your question:</b> the two language boxes get the soft fill and round ends of the Online mark. They stay a little taller than it, since they are used most, and get wider, so English (detected) is no longer cut off.",
         PRO_LABEL]),
     ("offline", "main-offline.html", "Online and offline", "The mark at the top, the switch on 429, a missing language, finding the language", [
         "<b>Added 2026-12-30, at your word:</b> an Online mark in the same place as the Offline one, so the top always says where translations are made.",
@@ -68,10 +69,10 @@ PAGES = [
         "<b>Changed 2026-12-31, after the audit:</b> Send by email reads Email it in Report a problem, so its buttons fit a small window with large text."]),
 ]
 LATER = ("main", "share", "menus", "account", "about", "tour")
-APPROVED: dict[str, str] = {p[0]: "2026-12-31" if p[0] in LATER else "2026-12-30" for p in PAGES}  # only with the owner's word: "yes approved", "approved"
+APPROVED: dict[str, str] = {p[0]: "2026-12-31" if p[0] in LATER else "2026-12-30" for p in PAGES if p[0] != "main"}  # only with the owner's word: "yes approved", "approved"
 
 # the sections that wait on a page approved before; a page not named here waits whole
-CHANGED: dict[str, list[str]] = {}
+CHANGED: dict[str, list[str]] = {"main": ["The language boxes, soft like Online"]}
 
 
 def page(file: str, before: str, title: str, notes: list[str]) -> None:
