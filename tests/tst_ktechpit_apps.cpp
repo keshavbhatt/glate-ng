@@ -3,9 +3,12 @@
 #include "AppCatalog.h"
 #include "AppLinks.h"
 #include "AppStrip.h"
+#include "MoreAppsView.h"
 
 #include <QFile>
 #include <QFrame>
+#include <QLabel>
+#include <QLineEdit>
 #include <QRandomGenerator>
 #include <QSet>
 #include <QTest>
@@ -126,12 +129,99 @@ private Q_SLOTS:
         QVERIFY2(first > kDraws * 5 / 10 && first < kDraws * 7 / 10, qPrintable(QString::number(first)));
     }
 
+    void appsTakeTurns_data()
+    {
+        QTest::addColumn<int>("size");
+        QTest::addColumn<int>("count");
+        QTest::newRow("5 apps, 2 at a time") << 5 << 2;
+        QTest::newRow("6 apps, 2 at a time") << 6 << 2;
+        QTest::newRow("21 apps, 2 at a time") << 21 << 2;
+        QTest::newRow("7 apps, 3 at a time") << 7 << 3;
+    }
+
+    void appsTakeTurns()
+    {
+        QFETCH(int, size);
+        QFETCH(int, count);
+        QList<AppInfo> apps;
+        for (int i = 0; i < size; ++i) {
+            apps << app(u"app%1"_s.arg(i));
+        }
+        apps[2].trending = 1; // trending still waits for its turn
+        apps[3].trending = 2;
+        // A round takes size / count showings, rounded up. The order within a round is drawn
+        // afresh, so an app first in one round may be last in the next: two rounds at most.
+        const int window = 2 * ((size + count - 1) / count);
+        for (quint32 seed = 1; seed <= 100; ++seed) {
+            QRandomGenerator random(seed);
+            QStringList shown;
+            QList<QStringList> calls;
+            for (int i = 0; i < 60; ++i) {
+                calls << ids(AppCatalog::takeTurns(apps, count, shown, random));
+                QCOMPARE(calls.last().size(), count);
+                QCOMPARE(QSet<QString>(calls.last().begin(), calls.last().end()).size(), count);
+            }
+            for (qsizetype i = 1; i < calls.size(); ++i) {
+                for (const QString& id : calls.at(i)) {
+                    QVERIFY2(!calls.at(i - 1).contains(id), qPrintable(id + u" twice in a row"_s));
+                }
+            }
+            for (qsizetype i = 0; i + window <= calls.size(); ++i) {
+                QStringList seen;
+                for (int k = 0; k < window; ++k) {
+                    seen += calls.at(i + k);
+                }
+                QCOMPARE(QSet<QString>(seen.begin(), seen.end()).size(), size);
+            }
+        }
+    }
+
+    void turnsForgetAppsThatLeaveThePool()
+    {
+        QRandomGenerator random(7);
+        QStringList shown{u"wallpaper"_s, u"gone"_s};
+        const QStringList got = ids(AppCatalog::takeTurns(pool(), 2, shown, random));
+        QVERIFY(!got.contains(u"wallpaper"_s));
+        QVERIFY(!shown.contains(u"gone"_s));
+        QStringList none;
+        QVERIFY(AppCatalog::takeTurns({}, 2, none, random).isEmpty());
+        QStringList one;
+        QCOMPARE(AppCatalog::takeTurns(pool().mid(0, 1), 2, one, random).size(), 1);
+        QCOMPARE(AppCatalog::takeTurns(pool().mid(0, 1), 2, one, random).size(), 1);
+    }
+
     void randomAppsStopWhenThePoolRunsOut()
     {
         QRandomGenerator random(3);
         QCOMPARE(AppCatalog::randomApps(pool(), 50, random).size(), pool().size());
         QVERIFY(AppCatalog::randomApps(pool(), 0, random).isEmpty());
         QVERIFY(AppCatalog::randomApps({}, 3, random).isEmpty());
+    }
+
+    void iconsMissingOrMovedAreFetched()
+    {
+        const QUrl store(u"https://res.cloudinary.com/canonical/image/fetch/w_120/"
+                         u"https%3A%2F%2Fdashboard.snapcraft.io%2Fsite_media%2Fappmedia%2F2026%2F12%2Ficon.png"_s);
+        QList<AppInfo> apps{app(u"kept"_s), app(u"new"_s), app(u"moved"_s), app(u"none"_s)};
+        apps[0].icon = store;
+        apps[1].icon = store;
+        apps[2].icon = QUrl(u"https://example.org/new-icon.png"_s);
+        // The address read back from the cache matches the catalog's, however it is encoded.
+        const QHash<QString, QUrl> onDisk{
+            {u"kept"_s, QUrl(store.toString(QUrl::FullyEncoded))},
+            {u"moved"_s, QUrl(u"https://example.org/old-icon.png"_s)},
+        };
+        QCOMPARE(ids(AppCatalog::iconsToFetch(apps, onDisk)), (QStringList{u"new"_s, u"moved"_s}));
+    }
+
+    void bundledAppsHaveTheirIcons()
+    {
+        QFile file(u":/ktechpit-apps/catalog.json"_s);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QList<AppInfo> apps = AppCatalog::parse(file.readAll());
+        for (const AppInfo& a : apps) {
+            QVERIFY2(QFile::exists(u":/ktechpit-apps/icons/"_s + a.id + u".png"_s), qPrintable(a.id));
+        }
     }
 
     void getLinkFollowsThePackage()
@@ -168,13 +258,47 @@ private Q_SLOTS:
     void stripCardsShareTheWidth()
     {
         AppCatalog::init({}); // the bundled catalog
-        ktechpit::AppStrip strip(u"test"_s, 2, ktechpit::AppStrip::Orientation::Horizontal);
-        strip.resize(640, strip.sizeHint().height());
-        strip.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&strip));
-        const QList<QFrame*> cards = strip.findChildren<QFrame*>(u"ktechpitAppCard"_s);
-        QCOMPARE(cards.size(), 2);
-        QVERIFY(qAbs(cards.at(0)->width() - cards.at(1)->width()) <= 1);
+        // The cards are drawn at random: enough strips that long names come up every run.
+        for (int i = 0; i < 30; ++i) {
+            ktechpit::AppStrip strip(u"test"_s, 2, ktechpit::AppStrip::Orientation::Horizontal);
+            strip.resize(640, strip.sizeHint().height());
+            strip.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&strip));
+            const QList<QFrame*> cards = strip.findChildren<QFrame*>(u"ktechpitAppCard"_s);
+            QCOMPARE(cards.size(), 2);
+            const QString names = cards.at(0)->accessibleName() + u", "_s + cards.at(1)->accessibleName();
+            QVERIFY2(qAbs(cards.at(0)->width() - cards.at(1)->width()) <= 1, qPrintable(names));
+        }
+    }
+
+    void seeAllOpensTheHostsList()
+    {
+        AppCatalog::init({});
+        QString askedFor;
+        AppCatalog::instance()->setShowAll([&askedFor](const QString& place, QWidget*) { askedFor = place; });
+        ktechpit::AppStrip strip(u"about"_s, 2, ktechpit::AppStrip::Orientation::Horizontal);
+        auto* seeAll = strip.findChild<QLabel*>(u"ktechpitAppStripSeeAll"_s);
+        QVERIFY(seeAll != nullptr);
+        Q_EMIT seeAll->linkActivated(u"all"_s);
+        QCOMPARE(askedFor, u"about"_s);
+        AppCatalog::instance()->setShowAll({});
+    }
+
+    void theListFiltersAndSaysHowManyApps()
+    {
+        AppCatalog::init({});
+        ktechpit::MoreAppsView view(u"menu"_s, 3);
+        const int all = static_cast<int>(AppCatalog::instance()->allApps().size());
+        QCOMPARE(view.findChildren<QFrame*>(u"ktechpitAppCard"_s).size(), all);
+        QVERIFY(view.status().contains(QString::number(all)));
+        auto* search = view.findChild<QLineEdit*>();
+        search->setText(u"no app is called this"_s);
+        QVERIFY(view.findChildren<QFrame*>(u"ktechpitAppCard"_s).isEmpty());
+        search->clear();
+        // Every card can be reached with Tab.
+        for (QFrame* card : view.findChildren<QFrame*>(u"ktechpitAppCard"_s)) {
+            QVERIFY(card->focusPolicy() & Qt::TabFocus);
+        }
     }
 };
 

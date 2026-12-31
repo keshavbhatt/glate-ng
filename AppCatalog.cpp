@@ -87,6 +87,8 @@ AppCatalog::AppCatalog(const CatalogConfig& config, QObject* parent)
                            || cached.lastModified().daysTo(QDateTime::currentDateTime()) >= m_config.refreshDays;
         if (stale) {
             refresh();
+        } else {
+            fetchIcons();
         }
     });
 }
@@ -150,6 +152,7 @@ void AppCatalog::refresh()
             file.commit();
         }
         Q_EMIT refreshFinished(true);
+        fetchIcons();
     });
 }
 
@@ -234,7 +237,62 @@ QList<AppInfo> AppCatalog::allApps() const
 
 QList<AppInfo> AppCatalog::randomApps(int count) const
 {
-    return randomApps(apps(), count, *QRandomGenerator::global());
+    const QString record = cacheDir() + u"/shown.txt"_s;
+    if (!m_shownLoaded) {
+        m_shownLoaded = true;
+        QFile file(record);
+        if (file.open(QIODevice::ReadOnly)) {
+            m_shown = QString::fromUtf8(file.readAll()).split(u'\n', Qt::SkipEmptyParts);
+        }
+    }
+    const QList<AppInfo> picked = takeTurns(apps(), count, m_shown, *QRandomGenerator::global());
+    QDir().mkpath(cacheDir());
+    QSaveFile file(record);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(m_shown.join(u'\n').toUtf8());
+        file.commit();
+    }
+    return picked;
+}
+
+QList<AppInfo> AppCatalog::takeTurns(const QList<AppInfo>& pool, int count, QStringList& shown,
+                                     QRandomGenerator& random)
+{
+    const auto without = [&pool](const QStringList& ids) {
+        QList<AppInfo> left;
+        for (const AppInfo& app : pool) {
+            if (!ids.contains(app.id)) {
+                left << app;
+            }
+        }
+        return left;
+    };
+    // Apps gone from the pool (installed since, or no longer listed) leave the round.
+    shown.removeIf([&pool](const QString& id) {
+        return std::none_of(pool.begin(), pool.end(), [&id](const AppInfo& app) { return app.id == id; });
+    });
+    QList<AppInfo> out = randomApps(without(shown), count, random);
+    QStringList picked;
+    for (const AppInfo& app : std::as_const(out)) {
+        picked << app.id;
+    }
+    if (out.size() >= count || out.size() == pool.size()) {
+        shown << picked;
+        return out;
+    }
+    // Every app has had its turn: a new round, which does not start with the apps shown last.
+    const QStringList last = shown.mid(std::max<qsizetype>(0, shown.size() - count)) + picked;
+    QList<AppInfo> rest = without(last);
+    if (rest.size() < count - out.size()) {
+        rest = without(picked);
+    }
+    const QList<AppInfo> more = randomApps(rest, count - static_cast<int>(out.size()), random);
+    // What is shown now counts in the new round too, so none of it comes straight back.
+    shown = picked;
+    for (const AppInfo& app : more) {
+        shown << app.id;
+    }
+    return out + more;
 }
 
 int AppCatalog::weight(const AppInfo& app)
@@ -309,12 +367,59 @@ QPixmap AppCatalog::icon(const AppInfo& app, int size) const
     return placeholderIcon(app.name, size);
 }
 
+QUrl AppCatalog::iconOnDisk(const QString& id) const
+{
+    const QString cached = cacheDir() + u"/icons/"_s + id;
+    if (QFileInfo::exists(cached + u".png"_s)) {
+        QFile source(cached + u".url"_s);
+        // An icon saved before its address was kept counts as out of date.
+        return source.open(QIODevice::ReadOnly) ? QUrl(QString::fromUtf8(source.readAll().trimmed())) : QUrl();
+    }
+    if (!m_bundledIconsLoaded) {
+        m_bundledIconsLoaded = true;
+        QFile bundled(u":/ktechpit-apps/catalog.json"_s);
+        if (bundled.open(QIODevice::ReadOnly)) {
+            const QList<AppInfo> apps = parse(bundled.readAll());
+            for (const AppInfo& app : apps) {
+                if (QFileInfo::exists(u":/ktechpit-apps/icons/"_s + app.id + u".png"_s)) {
+                    m_bundledIcons.insert(app.id, app.icon);
+                }
+            }
+        }
+    }
+    return m_bundledIcons.value(id);
+}
+
+QList<AppInfo> AppCatalog::iconsToFetch(const QList<AppInfo>& apps, const QHash<QString, QUrl>& onDisk)
+{
+    QList<AppInfo> out;
+    for (const AppInfo& app : apps) {
+        if (app.icon.isValid() && onDisk.value(app.id) != app.icon) {
+            out << app;
+        }
+    }
+    return out;
+}
+
+void AppCatalog::fetchIcons() const
+{
+    const QList<AppInfo> all = allApps();
+    QHash<QString, QUrl> onDisk;
+    for (const AppInfo& app : all) {
+        onDisk.insert(app.id, iconOnDisk(app.id));
+    }
+    const QList<AppInfo> wanted = iconsToFetch(all, onDisk);
+    for (const AppInfo& app : wanted) {
+        fetchIcon(app);
+    }
+}
+
 void AppCatalog::fetchIcon(const AppInfo& app) const
 {
-    if (!app.icon.isValid() || m_iconRequests.contains(app.id)) {
+    if (!app.icon.isValid() || m_iconRequests.contains(app.icon)) {
         return;
     }
-    m_iconRequests.insert(app.id);
+    m_iconRequests.insert(app.icon);
     auto* self = const_cast<AppCatalog*>(this);
     if (!self->m_network) {
         self->m_network = new QNetworkAccessManager(self);
@@ -325,7 +430,8 @@ void AppCatalog::fetchIcon(const AppInfo& app) const
     request.setHeader(QNetworkRequest::UserAgentHeader, userAgent(m_config.hostAppId));
     QNetworkReply* reply = self->m_network->get(request);
     const QString id = app.id;
-    connect(reply, &QNetworkReply::finished, self, [self, reply, id] {
+    const QUrl url = app.icon;
+    connect(reply, &QNetworkReply::finished, self, [self, reply, id, url] {
         reply->deleteLater();
         QPixmap pixmap;
         if (reply->error() != QNetworkReply::NoError || !pixmap.loadFromData(reply->readAll())) {
@@ -333,10 +439,16 @@ void AppCatalog::fetchIcon(const AppInfo& app) const
         }
         const QString dir = self->cacheDir() + u"/icons"_s;
         QDir().mkpath(dir);
-        if (pixmap.scaled(128, 128, Qt::KeepAspectRatio, Qt::SmoothTransformation)
-                .save(dir + u"/"_s + id + u".png"_s, "PNG")) {
-            Q_EMIT self->iconReady(id);
+        if (!pixmap.scaled(128, 128, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                 .save(dir + u"/"_s + id + u".png"_s, "PNG")) {
+            return;
         }
+        QSaveFile source(dir + u"/"_s + id + u".url"_s);
+        if (source.open(QIODevice::WriteOnly)) {
+            source.write(url.toString(QUrl::FullyEncoded).toUtf8());
+            source.commit();
+        }
+        Q_EMIT self->iconReady(id);
     });
 }
 

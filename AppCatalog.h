@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QPixmap>
@@ -9,8 +10,11 @@
 #include <QStringList>
 #include <QUrl>
 
+#include <functional>
+
 class QNetworkAccessManager;
 class QRandomGenerator;
+class QWidget;
 
 namespace ktechpit {
 
@@ -49,6 +53,10 @@ struct CatalogConfig {
     int refreshDays = 7;
     /// Delay before the first network request, so it never competes with the app's start.
     int refreshDelayMs = 20000;
+    /// Each card's name and description on one line, shortened with an ellipsis (the tooltip
+    /// has them whole), so every card is one fixed height whatever the font; for a host whose
+    /// layout must not measure cards again. Off: the description takes up to two lines.
+    bool oneLineText = false;
 };
 
 /// The list of Ktechpit apps, shared by every widget of the module.
@@ -71,14 +79,24 @@ public:
     [[nodiscard]] QList<AppInfo> apps() const;
     /// Every app that runs here, installed ones too, in the site's order; the host app left out.
     [[nodiscard]] QList<AppInfo> allApps() const;
-    /// Up to `count` of apps(), drawn at random, trending apps more often; different on every call.
+    /// Up to `count` of apps(), taking turns: an app shown once waits until every other app has
+    /// had its turn, so the same few do not keep coming back. Within a round trending apps come
+    /// up sooner. The turns are remembered between runs.
     [[nodiscard]] QList<AppInfo> randomApps(int count) const;
 
     /// Off: every widget of the module hides. The host keeps the choice in its own settings.
     [[nodiscard]] bool isEnabled() const { return m_enabled; }
     void setEnabled(bool enabled);
 
+    /// Opens the full list for a strip's See all: `place` is the strip's, `from` its window.
+    using ShowAll = std::function<void(const QString& place, QWidget* from)>;
+    /// The host's own way to show the full list (a MoreAppsView in one of its windows); when
+    /// unset, See all opens a MoreAppsDialog.
+    void setShowAll(ShowAll showAll) { m_showAll = std::move(showAll); }
+    [[nodiscard]] const ShowAll& showAll() const { return m_showAll; }
+
     /// The app's icon at `size` px: bundled, cached or downloaded; a lettered tile meanwhile.
+    /// Icons are downloaded ahead, when a catalog comes in, so a card rarely waits for one.
     [[nodiscard]] QPixmap icon(const AppInfo& app, int size) const;
 
     /// Fetches the catalog now; refreshFinished() tells how it went.
@@ -88,11 +106,19 @@ public:
     // Pure helpers, public for the tests.
     [[nodiscard]] static QList<AppInfo> parse(const QByteArray& json, bool* ok = nullptr);
     [[nodiscard]] static QList<AppInfo> randomApps(QList<AppInfo> pool, int count, QRandomGenerator& random);
+    /// The next `count` of `pool`, taking turns. `shown` holds the apps that had their turn in
+    /// this round, and is brought up to date. When too few are left waiting, a new round starts
+    /// with the apps that were not just shown.
+    [[nodiscard]] static QList<AppInfo> takeTurns(const QList<AppInfo>& pool, int count, QStringList& shown,
+                                                  QRandomGenerator& random);
     /// How much more often an app comes up than one that is not trending: #1 counts 6, #5
     /// counts 2, every other app 1.
     [[nodiscard]] static int weight(const AppInfo& app);
     [[nodiscard]] static QString currentPlatform();
     [[nodiscard]] static QPixmap placeholderIcon(const QString& name, int size);
+    /// The apps whose icon is missing or came from another address than the catalog's now;
+    /// `onDisk` maps an app id to the address of the icon there is for it.
+    [[nodiscard]] static QList<AppInfo> iconsToFetch(const QList<AppInfo>& apps, const QHash<QString, QUrl>& onDisk);
 
 Q_SIGNALS:
     void changed();
@@ -106,6 +132,8 @@ private:
     void load();
     bool adopt(const QByteArray& json);
     void fetchIcon(const AppInfo& app) const;
+    void fetchIcons() const;
+    [[nodiscard]] QUrl iconOnDisk(const QString& id) const;
     [[nodiscard]] QString cacheDir() const;
 
     CatalogConfig m_config;
@@ -113,7 +141,14 @@ private:
     bool m_enabled = true;
     bool m_refreshing = false;
     QNetworkAccessManager* m_network = nullptr;
-    mutable QSet<QString> m_iconRequests;
+    mutable QSet<QUrl> m_iconRequests;
+    /// The bundled icons' addresses, by app id, read once from the bundled catalog.
+    mutable QHash<QString, QUrl> m_bundledIcons;
+    mutable bool m_bundledIconsLoaded = false;
+    /// The apps that had their turn in this round (see takeTurns), read once from the cache.
+    mutable QStringList m_shown;
+    mutable bool m_shownLoaded = false;
+    ShowAll m_showAll;
 };
 
 } // namespace ktechpit
