@@ -141,6 +141,26 @@ QHash<QString, QString> names()
     };
 }
 
+// A part shown before it has a place in a window opens as one of its own for a moment, and
+// Glate's title bar then settles on it (4.7.0, "Add a language..." in Settings).
+class StrayWindows : public QObject
+{
+public:
+    QStringList names;
+
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        const auto* widget = event->type() == QEvent::Show ? qobject_cast<QWidget*>(watched) : nullptr;
+        if (widget != nullptr && widget->isWindow() && widget->windowType() == Qt::Window &&
+            qobject_cast<const MainWindow*>(widget) == nullptr) {
+            const auto* button = qobject_cast<const QAbstractButton*>(widget);
+            names.append(QString::fromLatin1(widget->metaObject()->className()) + QLatin1Char(' ') +
+                         (button != nullptr ? button->text() : widget->objectName()));
+        }
+        return false;
+    }
+};
+
 } // namespace
 
 class TestGuards : public QObject
@@ -558,6 +578,8 @@ private Q_SLOTS:
         tk::ui::setTheme(now.theme);
         tk::ui::setTextSize(now.text);
         QSettings().setValue(QStringLiteral("shell/whatsNewSeenVersion"), QStringLiteral(GLATE_VERSION));
+        StrayWindows strays;
+        qApp->installEventFilter(&strays);
         m_window = std::make_unique<MainWindow>();
         m_window->resize(now.window);
         m_window->show();
@@ -573,6 +595,9 @@ private Q_SLOTS:
         languages();
         pro();
         m_window.reset();
+        for (const QString& stray : std::as_const(strays.names)) {
+            m_faults << QStringLiteral("opens as a window of its own: %1").arg(stray);
+        }
         m_faults.removeDuplicates();
         QVERIFY2(m_faults.isEmpty(), qPrintable(u'\n' + m_faults.join(u'\n')));
     }

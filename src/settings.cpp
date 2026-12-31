@@ -213,7 +213,6 @@ void Settings::fillVoices() {
     return own.contains(code) || !m_names.contains(code);
   });
   std::sort(left.begin(), left.end(), byName);
-  add->setHidden(left.isEmpty());
   connect(add, &QPushButton::clicked, this, [this, add, left] {
     QStringList names;
     for (const QString &language : left)
@@ -227,6 +226,7 @@ void Settings::fillVoices() {
     });
   });
   column->addWidget(add, 0, Qt::AlignLeading);
+  add->setHidden(left.isEmpty()); // in its place first, or it opens as a window of its own
 }
 
 // ── Quick Translate ─────────────────────────────────────────────────────────
