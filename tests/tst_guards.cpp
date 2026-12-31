@@ -509,7 +509,8 @@ private:
             const QSignalSpy checked(manager, &AccountLicenseManager::licenseCheckInProgressChanged);
             emit manager->licenseCheckInProgressChanged(false);
             if (view->note() == nullptr) { // Ktechpit is asked first: wait until that has failed
-                QTRY_VERIFY(checked.size() >= 3);
+                // Windows takes two seconds to say that nobody listens, for each try.
+                QTRY_VERIFY_WITH_TIMEOUT(checked.size() >= 3, 30000);
                 emit manager->licenseStatusUpdated(status);
                 emit manager->licenseCheckInProgressChanged(false);
             }
