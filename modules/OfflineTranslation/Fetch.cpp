@@ -23,7 +23,7 @@ QNetworkRequest requestFor(const QUrl& url, std::chrono::milliseconds timeout)
 
 } // namespace
 
-Fetch::Fetch(QNetworkAccessManager* network, QUrl url, Options options, QObject* parent)
+Fetch::Fetch(QNetworkAccessManager* network, const QUrl& url, Options options, QObject* parent)
     : QObject(parent)
     , m_network(network)
     , m_options(std::move(options))

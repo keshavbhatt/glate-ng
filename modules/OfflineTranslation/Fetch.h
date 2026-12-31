@@ -35,7 +35,7 @@ public:
         std::function<QList<QHostAddress>(const QString& host)> addresses;
     };
 
-    Fetch(QNetworkAccessManager* network, QUrl url, Options options, QObject* parent = nullptr);
+    Fetch(QNetworkAccessManager* network, const QUrl& url, Options options, QObject* parent = nullptr);
     ~Fetch() override;
     Fetch(const Fetch&) = delete;
     Fetch& operator=(const Fetch&) = delete;

@@ -103,7 +103,7 @@ void ModelManager::loadCachedCatalog()
 
 void ModelManager::refreshCatalog()
 {
-    if (m_catalogFetch) {
+    if (m_catalogFetch != nullptr) {
         return;
     }
     ensureNetwork();
@@ -272,7 +272,7 @@ void ModelManager::onFileFinished()
         return;
     }
     Download& download = *m_active;
-    QNetworkReply* reply = download.fetch->reply();
+    const QNetworkReply* reply = download.fetch->reply();
     // Bytes that arrived together with the finished signal.
     if (reply->bytesAvailable() > 0 && reply->error() == QNetworkReply::NoError) {
         onReadyRead();
