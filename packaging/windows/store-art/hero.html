@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Hero art</title><style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden}
+body{background:radial-gradient(ellipse 70% 80% at 50% 38%,#2f7bdc 0%,#1b55a8 40%,#0f2f63 74%,#0a1c3d 100%);position:relative}
+.ring{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.10)}
+.glow{position:absolute;left:590px;top:5px;width:740px;height:740px;border-radius:50%;background:radial-gradient(circle,rgba(170,210,255,.45),rgba(170,210,255,0) 68%)}
+.app{position:absolute;left:715px;top:130px;width:490px;height:490px;filter:drop-shadow(0 34px 42px rgba(4,16,44,.5))}
+.b{position:absolute;height:128px;border-radius:30px;background:#fff;filter:drop-shadow(0 22px 26px rgba(4,16,44,.36));display:flex;align-items:center;gap:24px;padding:0 30px 0 26px;box-sizing:border-box}
+.b::after{content:"";position:absolute;bottom:-25px;width:42px;height:27px;background:inherit}
+.b.from::after{right:46px;clip-path:polygon(0 0,100% 0,88% 100%)}
+.b.to::after{left:46px;clip-path:polygon(0 0,100% 0,12% 100%)}
+.b.dark{background:#12264a}.b.gold{background:#f8dc3c}
+.g{width:76px;text-align:center;font:700 62px/1 "Noto Sans","Noto Sans CJK JP","Noto Sans Devanagari","Noto Sans Arabic",sans-serif;color:#1c71d8;flex:none}
+.dark .g{color:#f8dc3c}.gold .g{color:#174a94}
+.lines{flex:1}.l{display:block;height:13px;border-radius:7px;background:#c3cfdf}.l+.l{margin-top:16px}
+.dark .l{background:#5c7299}.gold .l{background:#b79a14}
+.w{display:flex;align-items:center;gap:6px;height:56px;flex:none}.w i{width:8px;border-radius:4px;background:#1c71d8}
+.dark .w i{background:#7ab0ff}.gold .w i{background:#174a94}
+</style></head><body>
+<div class="ring" style="left:460px;top:-125px;width:1000px;height:1000px"></div>
+<div class="ring" style="left:280px;top:-305px;width:1360px;height:1360px"></div>
+<div class="glow"></div>
+<script>
+// Source texts on the left, their translations on the right; letters stand for scripts, not words.
+const bubble = (side, look, letter, x, y, width, tilt, a, b, voice) => {
+  const wave = voice ? `<span class="w">${[34, 70, 100, 56, 82, 40].map(h => `<i style="height:${h}%"></i>`).join("")}</span>` : "";
+  document.write(`<div class="b ${side} ${look}" style="left:${x}px;top:${y}px;width:${width}px;transform:rotate(${tilt}deg)">
+    <span class="g">${letter}</span><span class="lines"><b class="l" style="width:${a}%"></b><b class="l" style="width:${b}%"></b></span>${wave}</div>`);
+};
+bubble("from", "", "A", 120, 92, 420, -6, 94, 60);
+bubble("from", "dark", "ñ", 215, 272, 440, -2, 82, 96);
+bubble("from", "", "Я", 80, 446, 450, 2, 96, 68, true);
+bubble("from", "dark", "ß", 235, 622, 400, 6, 88, 52);
+bubble("to", "dark", "あ", 1375, 92, 420, 6, 90, 66);
+bubble("to", "gold", "अ", 1262, 272, 450, 2, 92, 70, true);
+bubble("to", "", `<span style="position:relative;top:-15px">ع</span>`, 1392, 446, 430, -2, 96, 58);
+bubble("to", "dark", "한", 1285, 622, 400, -6, 84, 94);
+</script>
+<img class="app" src="../../../src/icons/app/com.ktechpit.glate.svg">
+</body></html>

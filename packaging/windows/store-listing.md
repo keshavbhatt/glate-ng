@@ -109,7 +109,7 @@ words there, not here. Files in `dist/screenshots/msstore/`, uploaded in this or
 
 Partner Center takes one file per upload: add them one at a time, in order.
 
-Store images, from the same folder: `app-tile-300x300.png`.
+Store images, from the same folder: `hero-1920x1080.png`, `app-tile-300x300.png`.
 <!-- store-pictures:end -->
 
 ## Notes for a submission
