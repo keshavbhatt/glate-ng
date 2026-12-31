@@ -1112,9 +1112,10 @@ private Q_SLOTS:
             QTest::mouseRelease(handle, Qt::LeftButton, {}, at);
         };
         drag(120);
-        QCOMPARE(area->height(), before + 120);
+        const int dragged = area->height();
+        QVERIFY(std::abs(dragged - before - 120) <= area->fontMetrics().lineSpacing());
         area->appendPlainText(QStringLiteral("more"));
-        QCOMPARE(area->height(), before + 120);
+        QCOMPARE(area->height(), dragged);
         drag(-1000);
         QVERIFY(area->height() < before);
         QCOMPARE(area->verticalScrollBarPolicy(), Qt::ScrollBarAsNeeded);

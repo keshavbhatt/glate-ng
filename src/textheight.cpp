@@ -13,6 +13,7 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <cmath>
 
 using namespace tk::ui;
 
@@ -96,7 +97,9 @@ private:
     const int lowest = qCeil(kFewestLines * line) + frame;
     const int whole = qCeil(text) + frame;
     const int highest = std::max(lowest, m_area->window()->height() * 2 / 3);
-    const int height = m_chosen > 0 ? std::clamp(m_chosen, lowest, highest)
+    // Whole lines, or the handle would lie over half of one.
+    const int dragged = qCeil(std::round((m_chosen - frame) / line) * line) + frame;
+    const int height = m_chosen > 0 ? std::clamp(dragged, lowest, highest)
                                     : std::clamp(whole, lowest, qCeil(kMostLines * line) + frame);
     m_area->setVerticalScrollBarPolicy(whole > height ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
     m_area->setFixedHeight(height);
