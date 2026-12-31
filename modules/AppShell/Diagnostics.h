@@ -13,6 +13,8 @@ namespace glate::shell {
 
 // "snap", "flatpak" or "none", from the sandbox environment.
 [[nodiscard]] QString packageType();
+// The family name of the Microsoft Store package this runs from; empty outside one.
+[[nodiscard]] QString storePackageFamily();
 
 // Replaces the home directory in text with "~", for log lines in reports.
 [[nodiscard]] QString redactHome(QString text);

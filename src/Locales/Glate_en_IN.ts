@@ -818,6 +818,10 @@
         <translation>Quick Translate: translate the selected text</translation>
     </message>
     <message>
+        <source>No text is copied. Copy some in any app, then press the keys again.</source>
+        <translation>No text is copied. Copy some in any app, then press the keys again.</translation>
+    </message>
+    <message>
         <source>No text is selected. Select some in any app, then press the keys again.</source>
         <translation>No text is selected. Select some in any app, then press the keys again.</translation>
     </message>
@@ -1545,8 +1549,16 @@
         <translation>From any app</translation>
     </message>
     <message>
+        <source>Translate the copied text</source>
+        <translation>Translate the copied text</translation>
+    </message>
+    <message>
         <source>Translate the selected text</source>
         <translation>Translate the selected text</translation>
+    </message>
+    <message>
+        <source>Copy text anywhere, then press the keys.</source>
+        <translation>Copy text anywhere, then press the keys.</translation>
     </message>
     <message>
         <source>Select text anywhere, then press the keys.</source>
@@ -1835,6 +1847,10 @@
         <translation>Open Glate</translation>
     </message>
     <message>
+        <source>Translate the copied text</source>
+        <translation>Translate the copied text</translation>
+    </message>
+    <message>
         <source>Translate the selected text</source>
         <translation>Translate the selected text</translation>
     </message>
@@ -1929,8 +1945,16 @@
         <translation>Start translating</translation>
     </message>
     <message>
+        <source>Copy text anywhere, then press %1.</source>
+        <translation>Copy text anywhere, then press %1.</translation>
+    </message>
+    <message>
         <source>Select text anywhere, then press %1.</source>
         <translation>Select text anywhere, then press %1.</translation>
+    </message>
+    <message>
+        <source>Copy text anywhere, then press the keys you choose for it.</source>
+        <translation>Copy text anywhere, then press the keys you choose for it.</translation>
     </message>
     <message>
         <source>Select text anywhere, then press the keys you choose for it.</source>

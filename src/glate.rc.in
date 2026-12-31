@@ -22,11 +22,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName",      "KtechPit"
-            VALUE "FileDescription",  "Glate - Google Translator for Desktop"
+            VALUE "CompanyName",      "Ktechpit"
+            VALUE "FileDescription",  "Glate"
             VALUE "FileVersion",      "@GLATE_VERSION@.0"
             VALUE "InternalName",     "glate"
-            VALUE "LegalCopyright",   "Copyright (C) 2024 KtechPit"
+            VALUE "LegalCopyright",   "Copyright (C) 2020-2026 Keshav Bhatt"
             VALUE "OriginalFilename", "glate.exe"
             VALUE "ProductName",      "Glate"
             VALUE "ProductVersion",   "@GLATE_VERSION@.0"

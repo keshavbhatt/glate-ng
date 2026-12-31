@@ -59,6 +59,11 @@ QUrl rateUrl()
         return QUrl(u"https://flathub.org/apps/com.ktechpit.glate"_s);
     if (package == u"snap"_s)
         return QUrl(u"snap://glate"_s);
+    if (package == u"msstore"_s)
+        return QUrl(u"ms-windows-store://review/?PFN="_s + storePackageFamily());
+#ifdef Q_OS_WIN
+    return QUrl(u"https://ktechpit.com/USS/public/product.php?slug=glate"_s);
+#endif
     return QUrl(u"https://snapcraft.io/glate"_s);
 }
 

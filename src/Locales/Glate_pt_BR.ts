@@ -818,6 +818,10 @@
         <translation>Tradução rápida: traduzir o texto selecionado</translation>
     </message>
     <message>
+        <source>No text is copied. Copy some in any app, then press the keys again.</source>
+        <translation>Nenhum texto copiado. Copie um em qualquer app e pressione as teclas de novo.</translation>
+    </message>
+    <message>
         <source>No text is selected. Select some in any app, then press the keys again.</source>
         <translation>Nenhum texto selecionado. Selecione um em qualquer app e pressione as teclas de novo.</translation>
     </message>
@@ -1545,8 +1549,16 @@
         <translation>De qualquer app</translation>
     </message>
     <message>
+        <source>Translate the copied text</source>
+        <translation>Traduzir o texto copiado</translation>
+    </message>
+    <message>
         <source>Translate the selected text</source>
         <translation>Traduzir o texto selecionado</translation>
+    </message>
+    <message>
+        <source>Copy text anywhere, then press the keys.</source>
+        <translation>Copie um texto em qualquer lugar e pressione as teclas.</translation>
     </message>
     <message>
         <source>Select text anywhere, then press the keys.</source>
@@ -1835,6 +1847,10 @@
         <translation>Abrir o Glate</translation>
     </message>
     <message>
+        <source>Translate the copied text</source>
+        <translation>Traduzir o texto copiado</translation>
+    </message>
+    <message>
         <source>Translate the selected text</source>
         <translation>Traduzir o texto selecionado</translation>
     </message>
@@ -1929,8 +1945,16 @@
         <translation>Começar a traduzir</translation>
     </message>
     <message>
+        <source>Copy text anywhere, then press %1.</source>
+        <translation>Copie um texto em qualquer lugar e pressione %1.</translation>
+    </message>
+    <message>
         <source>Select text anywhere, then press %1.</source>
         <translation>Selecione um texto em qualquer lugar e pressione %1.</translation>
+    </message>
+    <message>
+        <source>Copy text anywhere, then press the keys you choose for it.</source>
+        <translation>Copie um texto em qualquer lugar e pressione as teclas que você escolher.</translation>
     </message>
     <message>
         <source>Select text anywhere, then press the keys you choose for it.</source>

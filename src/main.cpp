@@ -22,6 +22,10 @@
 
 #include <cstdio>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 // Unique name for the local socket used as a single-instance lock.
 static constexpr auto kInstanceKey = "com.ktechpit.glate.SingleInstance";
 
@@ -83,6 +87,10 @@ int main(int argc, char *argv[]) {
     if (probe.waitForConnected(500)) {
       // Another instance is running, ask it to raise itself and exit.
       qCInfo(glate::shell::lcApp) << "another instance is running; passing the request on";
+#ifdef Q_OS_WIN
+      // Windows lets a program come to the front only if the one in front allows it.
+      AllowSetForegroundWindow(ASFW_ANY);
+#endif
       // "<command>\n<activation token>": the token lets the running window
       // come to the front on Wayland.
       probe.write((quickTranslate ? QByteArray("quick") : QByteArray("raise")) +

@@ -1,10 +1,17 @@
 #include "systemtraymanager.h"
 
+#include "quicksource.h"
+
 #include <tk/ui/overlays.h>
 
 #include <QAction>
 #include <QApplication>
 #include <QMenu>
+
+QString SystemTrayManager::quickName() {
+  return glate::kTranslatesCopied ? tr("Translate the copied text")
+                                  : tr("Translate the selected text");
+}
 
 SystemTrayManager::SystemTrayManager(QObject *parent)
     : QObject(parent), m_menu(std::make_unique<QMenu>()) {
@@ -16,7 +23,7 @@ SystemTrayManager::SystemTrayManager(QObject *parent)
     return action;
   };
   item("languages", tr("Open Glate"), &SystemTrayManager::openRequested);
-  m_translate = item("keyboard", tr("Translate the selected text"),
+  m_translate = item("keyboard", quickName(),
                      &SystemTrayManager::translateRequested);
   m_menu->addSeparator();
   item("settings", tr("Settings"), &SystemTrayManager::settingsRequested);
@@ -53,6 +60,6 @@ bool SystemTrayManager::isTrayAvailable() const {
 
 void SystemTrayManager::setQuickKeys(const QString &keys) {
   // Shown only: the keys belong to the desktop or to the global grab, not to this menu.
-  const QString name = tr("Translate the selected text");
+  const QString name = quickName();
   m_translate->setText(keys.isEmpty() ? name : name + QLatin1Char('\t') + keys);
 }

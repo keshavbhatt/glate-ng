@@ -131,12 +131,22 @@ set(GIT_SUBMODULE OFF CACHE BOOL "" FORCE)
 # Flatpak all carry it); a bundled build elsewhere.
 if(WIN32 OR APPLE)
     set(SSPLIT_USE_INTERNAL_PCRE2 ON CACHE BOOL "" FORCE)
-    # The bundled PCRE2 is a separate CMake project configured at build time with the
-    # default generator (Visual Studio on Windows), but installed with this build's make
-    # tool. Both have to match, through the CMAKE_GENERATOR environment variable.
-    if(WIN32 AND CMAKE_GENERATOR MATCHES "Makefiles" AND NOT "$ENV{CMAKE_GENERATOR}" STREQUAL CMAKE_GENERATOR)
+    # The bundled PCRE2 is a CMake project of its own, configured during the build with the
+    # default generator (Visual Studio on Windows) unless the environment names another.
+    if(WIN32 AND NOT "$ENV{CMAKE_GENERATOR}" STREQUAL CMAKE_GENERATOR)
         message(WARNING "Set the environment variable CMAKE_GENERATOR=\"${CMAKE_GENERATOR}\" "
                         "for the build too, or the engine's bundled PCRE2 fails to install.")
+    endif()
+    # With MSVC PCRE2 names its static library pcre2-8-static.lib. ssplit waits for and links
+    # pcre2-8.lib, which Ninja then has no rule for.
+    if(MSVC)
+        set(_glate_pcre2_cmake
+            "${GLATE_ENGINE_SOURCE_DIR}/inference/3rd_party/ssplit-cpp/cmake/FindPCRE2.cmake")
+        file(READ "${_glate_pcre2_cmake}" _glate_pcre2)
+        string(REPLACE "}pcre2-8\${" "}pcre2-8-static\${" _glate_pcre2_patched "${_glate_pcre2}")
+        if(NOT _glate_pcre2_patched STREQUAL _glate_pcre2)
+            file(WRITE "${_glate_pcre2_cmake}" "${_glate_pcre2_patched}")
+        endif()
     endif()
 else()
     set(SSPLIT_USE_INTERNAL_PCRE2 OFF CACHE BOOL "" FORCE)
@@ -154,24 +164,20 @@ endif()
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 # It ends up in a library that is loaded at run time (ADR-013).
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# marian asks for the static C++ runtime (/MT); the library shares strings with Glate, so both
+# must use the one Qt uses.
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+endif()
 set(_glate_saved_tidy "${CMAKE_CXX_CLANG_TIDY}")
 set(CMAKE_CXX_CLANG_TIDY "")
 add_subdirectory("${GLATE_ENGINE_SOURCE_DIR}/inference" "${CMAKE_BINARY_DIR}/translations-engine" EXCLUDE_FROM_ALL SYSTEM)
 set(CMAKE_CXX_CLANG_TIDY "${_glate_saved_tidy}")
 unset(CMAKE_POLICY_VERSION_MINIMUM)
 
-# ssplit links its bundled PCRE2 as pcre2-8.lib, but with MSVC PCRE2 names its
-# static library pcre2-8-static.lib. Point ssplit's link list at that file, and
-# build ssplit with PCRE2_STATIC so it does not expect the DLL's import symbols.
-if(MSVC AND TARGET pcre2 AND TARGET ssplit)
+# ssplit must not expect the import symbols of PCRE2's DLL.
+if(MSVC AND TARGET ssplit)
     target_compile_definitions(ssplit PUBLIC PCRE2_STATIC)
-    foreach(_prop LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
-        get_target_property(_libs ssplit ${_prop})
-        if(_libs)
-            string(REPLACE "/pcre2-8.lib" "/pcre2-8-static.lib" _libs "${_libs}")
-            set_target_properties(ssplit PROPERTIES ${_prop} "${_libs}")
-        endif()
-    endforeach()
 endif()
 
 # marian builds with -Werror (/WX), which newer compilers trip on with false

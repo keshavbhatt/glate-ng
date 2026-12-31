@@ -7,6 +7,12 @@
 #include <QSysInfo>
 #include <QUrlQuery>
 
+#ifdef Q_OS_WIN
+#include <appmodel.h>
+#include <array>
+#include <windows.h>
+#endif
+
 using namespace Qt::StringLiterals;
 
 namespace glate::shell {
@@ -19,7 +25,22 @@ QString packageType()
     if (qEnvironmentVariableIsSet("FLATPAK_ID")) {
         return u"flatpak"_s;
     }
+    if (!storePackageFamily().isEmpty()) {
+        return u"msstore"_s;
+    }
     return u"none"_s;
+}
+
+QString storePackageFamily()
+{
+#ifdef Q_OS_WIN
+    std::array<wchar_t, PACKAGE_FAMILY_NAME_MAX_LENGTH + 1> name{};
+    auto length = static_cast<UINT32>(name.size());
+    if (GetCurrentPackageFamilyName(&length, name.data()) == ERROR_SUCCESS) {
+        return QString::fromWCharArray(name.data());
+    }
+#endif
+    return {};
 }
 
 QString redactHome(QString text)

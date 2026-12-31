@@ -7,6 +7,11 @@
 #include <QFileInfo>
 #include <QLibrary>
 
+#if defined(_MSC_VER) && defined(_M_X64)
+#include <array>
+#include <intrin.h>
+#endif
+
 using namespace Qt::StringLiterals;
 
 namespace glate::offline {
@@ -64,6 +69,11 @@ bool TranslationEngine::processorCanRunEngine()
 {
 #if defined(__x86_64__) || defined(__i386__)
     return __builtin_cpu_supports("sse4.1") && __builtin_cpu_supports("popcnt");
+#elif defined(_MSC_VER) && defined(_M_X64)
+    std::array<int, 4> registers{};
+    __cpuid(registers.data(), 1);
+    constexpr unsigned kNeeded = (1U << 19U) | (1U << 23U); // SSE4.1 and POPCNT, in ECX
+    return (static_cast<unsigned>(registers[2]) & kNeeded) == kNeeded;
 #else
     return true;
 #endif

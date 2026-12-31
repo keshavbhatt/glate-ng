@@ -1,4 +1,5 @@
 #include "toursheet.h"
+#include "quicksource.h"
 
 #include "licenseservice.h"
 
@@ -77,8 +78,12 @@ QPushButton *TourSheet::addStep(QVBoxLayout *rows, const QString &icon, const QS
 
 void TourSheet::showKeys() {
   const bool works = m_shortcut->state() == GlobalShortcut::State::Active;
-  m_keys->setNote(works ? tr("Select text anywhere, then press %1.").arg(m_shortcut->trigger())
-                        : tr("Select text anywhere, then press the keys you choose for it."),
+  const QString now = glate::kTranslatesCopied ? tr("Copy text anywhere, then press %1.")
+                                               : tr("Select text anywhere, then press %1.");
+  const QString later = glate::kTranslatesCopied
+                            ? tr("Copy text anywhere, then press the keys you choose for it.")
+                            : tr("Select text anywhere, then press the keys you choose for it.");
+  m_keys->setNote(works ? now.arg(m_shortcut->trigger()) : later,
                   State::Note, /*wraps=*/true);
   m_choose->setText(works ? tr("Change keys...") : tr("Choose keys..."));
 }

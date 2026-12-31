@@ -40,6 +40,7 @@ qt_add_library(glate_app OBJECT
     mainview.h
     mainwindow.cpp
     mainwindow.h
+    quicksource.h
     request.cpp
     request.h
     settings.cpp
@@ -136,27 +137,6 @@ target_link_libraries(glate_app PUBLIC
     Qt6::Multimedia
 )
 
-
-# -------------------------
-# Windows: windeployqt
-# Run windeployqt after build to collect required Qt DLLs next to the exe
-# -------------------------
-if(WIN32)
-    find_program(WINDEPLOYQT_EXECUTABLE windeployqt HINTS "${Qt6_DIR}/../../../bin")
-    if(WINDEPLOYQT_EXECUTABLE)
-        add_custom_command(TARGET glate POST_BUILD
-            COMMAND "${WINDEPLOYQT_EXECUTABLE}"
-                --verbose 0
-                --no-compiler-runtime
-                --no-translations
-                "$<TARGET_FILE:glate>"
-            COMMENT "Running windeployqt..."
-        )
-    else()
-        message(WARNING "windeployqt not found - Qt DLLs will not be copied automatically")
-    endif()
-endif()
-
 # Installation
 include(GNUInstallDirs)
 
@@ -185,39 +165,4 @@ if(UNIX)
     install(FILES com.ktechpit.glate.metainfo.xml
         DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo/
     )
-endif()
-
-# -------------------------
-# CPack packaging
-# -------------------------
-set(CPACK_PACKAGE_NAME "Glate")
-set(CPACK_PACKAGE_VENDOR "KtechPit")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Google Translator for Desktop")
-set(CPACK_PACKAGE_VERSION "${GLATE_VERSION}")
-set(CPACK_PACKAGE_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
-set(CPACK_PACKAGE_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
-set(CPACK_PACKAGE_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
-set(CPACK_PACKAGE_INSTALL_DIRECTORY "Glate")
-set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE")
-
-if(WIN32)
-    set(CPACK_GENERATOR "NSIS;ZIP")
-    set(CPACK_NSIS_DISPLAY_NAME "Glate ${CPACK_PACKAGE_VERSION}")
-    set(CPACK_NSIS_PACKAGE_NAME "Glate")
-    set(CPACK_NSIS_MUI_ICON "${CMAKE_CURRENT_SOURCE_DIR}/icons/app/glate.ico")
-    set(CPACK_NSIS_MUI_UNIICON "${CMAKE_CURRENT_SOURCE_DIR}/icons/app/glate.ico")
-    set(CPACK_NSIS_INSTALLED_ICON_NAME "bin\\\\glate.exe")
-    set(CPACK_NSIS_HELP_LINK "https://github.com/keshavbhatt/glate-ng/issues")
-    set(CPACK_NSIS_URL_INFO_ABOUT "https://github.com/keshavbhatt/glate-ng")
-    set(CPACK_NSIS_CONTACT "keshavnrj@gmail.com")
-    set(CPACK_NSIS_MODIFY_PATH OFF)
-    set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
-    # Create a desktop shortcut
-    set(CPACK_NSIS_CREATE_ICONS_EXTRA
-        "CreateShortCut '$DESKTOP\\\\Glate.lnk' '$INSTDIR\\\\bin\\\\glate.exe'"
-    )
-    set(CPACK_NSIS_DELETE_ICONS_EXTRA
-        "Delete '$DESKTOP\\\\Glate.lnk'"
-    )
-    include(CPack)
 endif()

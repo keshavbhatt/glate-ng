@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "quicksource.h"
 
 #include "TranslationEngine.h"
 #include "licenseservice.h"
@@ -232,8 +233,10 @@ void Settings::fillVoices() {
 
 void Settings::buildQuickTranslate(SettingsPage *page) {
   SettingsSection *section = page->addSection(tr("From any app"));
-  Switch *quick = section->addSwitch(tr("Translate the selected text"),
-                                     tr("Select text anywhere, then press the keys."));
+  Switch *quick = section->addSwitch(
+      glate::kTranslatesCopied ? tr("Translate the copied text") : tr("Translate the selected text"),
+      glate::kTranslatesCopied ? tr("Copy text anywhere, then press the keys.")
+                               : tr("Select text anywhere, then press the keys."));
   quick->setChecked(m_settings.value(kKeyQuick, true).toBool());
   connect(quick, &QAbstractButton::toggled, this, [this](bool on) {
     m_settings.setValue(kKeyQuick, on);

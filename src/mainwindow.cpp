@@ -1,5 +1,7 @@
 #include "mainwindow.h"
 
+#include "quicksource.h"
+
 #include <QFile>
 #include <QShortcut>
 
@@ -461,7 +463,9 @@ void MainWindow::translateSelection() {
         << "quick translate: no selected text"
         << (isActiveWindow() ? "(window active)" : "(window not active)");
     ui->showNote(tk::ui::State::Note,
-                 tr("No text is selected. Select some in any app, then press the keys again."));
+                 glate::kTranslatesCopied
+                     ? tr("No text is copied. Copy some in any app, then press the keys again.")
+                     : tr("No text is selected. Select some in any app, then press the keys again."));
     return;
   }
   setSourceText(text);

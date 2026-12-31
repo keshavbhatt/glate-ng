@@ -35,6 +35,7 @@ signals:
   void quitRequested();
 
 private:
+  static QString quickName();
   std::unique_ptr<QMenu> m_menu;
   QSystemTrayIcon *m_icon = nullptr;
   QAction *m_translate = nullptr;
