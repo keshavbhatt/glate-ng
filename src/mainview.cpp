@@ -2,6 +2,7 @@
 
 #include <tk/ui/ui.h>
 
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QComboBox>
 #include <QGridLayout>
@@ -14,6 +15,7 @@
 #include <QSplitter>
 #include <QSplitterHandle>
 #include <QStackedWidget>
+#include <QStyle>
 #include <QTextDocument>
 #include <QTextEdit>
 #include <QToolButton>
@@ -82,10 +84,77 @@ QTextEdit *textArea(const QString &placeholder, const QString &name, QWidget *pa
   return edit;
 }
 
+// A language in the top bar: soft and round like the mark beside it, not a field with an outline.
+class LanguageBox : public QComboBox {
+public:
+  explicit LanguageBox(QWidget *parent) : QComboBox(parent) {
+    setAttribute(Qt::WA_Hover);
+    connect(notifier(), &StyleNotifier::changed, this, qOverload<>(&QWidget::update));
+    connect(this, &QComboBox::currentTextChanged, this, [this] { nameWhenCut(); });
+  }
+
+protected:
+  void resizeEvent(QResizeEvent *event) override {
+    QComboBox::resizeEvent(event);
+    nameWhenCut();
+  }
+
+  void paintEvent(QPaintEvent *) override {
+    const Tokens &look = tokens();
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(look.fill);
+    const qreal corner = height() / 2.0;
+    painter.drawRoundedRect(rect(), corner, corner);
+    const bool open = view()->isVisible();
+    if (open || underMouse()) {
+      painter.setBrush(open ? look.pressed : look.hover);
+      painter.drawRoundedRect(rect(), corner, corner);
+    }
+    if (showsFocusRing(this)) {
+      painter.setPen(QPen(look.focus, 2));
+      painter.setBrush(Qt::NoBrush);
+      painter.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), corner - 1, corner - 1);
+    }
+
+    const int side = size::icon();
+    const int top = (height() - side) / 2;
+    const auto placed = [this](const QRect &part) {
+      return QStyle::visualRect(layoutDirection(), rect(), part);
+    };
+    const QIcon icon = itemIcon(currentIndex());
+    if (!icon.isNull())
+      icon.paint(&painter, placed({edge(), top, side, side}));
+    painter.drawPixmap(placed({width() - edge() - side, top, side, side}).topLeft(),
+                       icons::pixmap(QStringLiteral("chevron-down"), look.muted, side, devicePixelRatioF()));
+    const QRect words = wordsRect();
+    painter.setFont(font());
+    painter.setPen(look.text);
+    painter.drawText(placed(words), int(QStyle::visualAlignment(layoutDirection(), Qt::AlignLeft) | Qt::AlignVCenter),
+                     fontMetrics().elidedText(currentText(), Qt::ElideRight, words.width()));
+  }
+
+private:
+  int edge() const { return width() < scaled(130) ? scaled(10) : scaled(14); }
+
+  QRect wordsRect() const {
+    const int lead = itemIcon(currentIndex()).isNull() ? 0 : size::icon() + gap::related();
+    const int left = edge() + lead;
+    return {left, 0, width() - left - edge() - size::icon() - gap::small(), height()};
+  }
+
+  void nameWhenCut() {
+    const bool cut = fontMetrics().horizontalAdvance(currentText()) > wordsRect().width();
+    setToolTip(cut ? currentText() : QString());
+  }
+};
+
 QComboBox *languageBox(const QString &name, QWidget *parent) {
-  auto *box = new QComboBox(parent);
+  auto *box = new LanguageBox(parent);
   styleComboPopup(box);
-  fitToPanel(box);
+  box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  box->setMinimumContentsLength(6);
   box->setAccessibleName(name);
   box->setMaxVisibleItems(14);
   box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -269,8 +338,6 @@ QWidget *MainView::buildBar() {
   switch_lang->setObjectName(QStringLiteral("switch_lang"));
   lang2 = languageBox(tr("Language of the translation"), pair);
   lang2->setObjectName(QStringLiteral("lang2"));
-  for (QComboBox *box : {lang1, lang2})
-    connect(box, &QComboBox::currentTextChanged, box, &QWidget::setToolTip); // it may not fit
   middle->addWidget(lang1);
   middle->addWidget(switch_lang);
   middle->addWidget(lang2);
@@ -429,7 +496,7 @@ void MainView::fold() {
   const int gaps = 2 * scaled(14) + 6 * gap::related();
   const int room = (width() - sides - gaps - widthOf(switch_lang)) / 2;
   for (QComboBox *box : {lang1, lang2})
-    box->setFixedWidth(std::clamp(room, scaled(80), scaled(tight ? 170 : 190)));
+    box->setFixedWidth(std::clamp(room, scaled(80), scaled(tight ? 170 : 220)));
 }
 
 void MainView::setLanguageIcons() {
